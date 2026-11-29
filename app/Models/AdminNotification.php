@@ -21,6 +21,10 @@ class AdminNotification extends Model
 
     public const TYPE_NEW_SIGNUP = 'new_signup';
 
+    public const TYPE_FREIGHT_SUBMITTED = 'freight_submitted';
+
+    public const TYPE_VERIFICATION_REQUESTED = 'verification_requested';
+
     public const SEVERITY_INFO = 'info';
 
     public const SEVERITY_WARNING = 'warning';
