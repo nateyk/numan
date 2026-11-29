@@ -86,9 +86,7 @@ function longitudeOf(place: FreightDetailsPost['origin']): number | null {
 function Fact({ label, value }: { label: string; value: React.ReactNode }) {
     return (
         <div className="grid min-w-0 grid-cols-[6rem_minmax(0,1fr)] items-baseline gap-x-3 py-1.5 first:pt-0 last:pb-0 sm:grid-cols-[7rem_minmax(0,1fr)]">
-            <dt className="text-xs leading-5 text-muted-foreground">
-                {label}
-            </dt>
+            <dt className="text-xs leading-5 text-muted-foreground">{label}</dt>
             <dd className="min-w-0 text-sm leading-5 font-medium break-words whitespace-pre-line">
                 {value}
             </dd>
@@ -125,6 +123,7 @@ export default function FreightDetailsCard({
         ? formatFreightDate(post.pickup_date)
         : 'Flexible';
     const pickupTime = post.pickup_time?.slice(0, 5);
+    const pickupLabel = pickupTime ? `${pickup} · ${pickupTime}` : pickup;
     const pickupWindow = post.pickup_date_flexibility_days ?? 0;
     const itemDescription =
         post.cargo_description?.trim() &&
@@ -238,12 +237,7 @@ export default function FreightDetailsCard({
                         Route &amp; pickup
                     </h2>
                     <dl className="divide-y divide-border/50">
-                        <Fact
-                            label="Pickup date"
-                            value={
-                                pickupTime ? `${pickup} · ${pickupTime}` : pickup
-                            }
-                        />
+                        <Fact label="Pickup date" value={pickupLabel} />
                         {pickupWindow > 0 && (
                             <Fact
                                 label="Pickup window"

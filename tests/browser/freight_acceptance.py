@@ -81,8 +81,28 @@ def assert_stacked_freight_facts(page):
             assert value["x"] >= label["x"] + label["width"] - 2, (
                 f"{heading}: label and value must share a compact horizontal row"
             )
-        assert second["height"] <= 48, (
-            f"{heading}: short facts should not use oversized row spacing"
+        # Descriptions and long names may wrap across several lines. Test
+        # vertical spacing independently of the amount of cargo text.
+        for row in facts.all():
+            padding = row.evaluate(
+                """node => {
+                    const style = getComputedStyle(node);
+                    return parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+                }"""
+            )
+            assert padding <= 12.5, (
+                f"{heading}: excessive vertical padding ({padding}px)"
+            )
+        short_fact = facts.filter(
+            has=page.get_by_text(
+                "Weight" if heading == "freight-cargo-heading" else "Pickup window",
+                exact=True,
+            )
+        )
+        expect(short_fact).to_have_count(1)
+        box = short_fact.bounding_box()
+        assert box and box["height"] <= 48, (
+            f"{heading}: a short fact must remain compact"
         )
     pickup = page.locator('section[aria-labelledby="freight-route-heading"] dl > div').filter(
         has=page.get_by_text("Pickup date", exact=True)
