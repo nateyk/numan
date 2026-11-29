@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Notifications;
+
+use App\Models\AdminNotification;
+use Illuminate\Notifications\Notification;
+use NotificationChannels\Telegram\TelegramMessage;
+
+class AdminTelegramAlert extends Notification
+{
+    public function __construct(public AdminNotification $alert) {}
+
+    public function via(object $notifiable): array
+    {
+        return ['telegram'];
+    }
+
+    public function toTelegram(object $notifiable): TelegramMessage
+    {
+        $title = match ($this->alert->type) {
+            AdminNotification::TYPE_FREIGHT_SUBMITTED => 'Freight review requested',
+            AdminNotification::TYPE_VERIFICATION_REQUESTED => 'Profile verification requested',
+            AdminNotification::TYPE_WEBHOOK_FAILURE => 'Webhook delivery failed',
+            AdminNotification::TYPE_SUBSCRIPTION_CANCELED => 'Subscription canceled',
+            AdminNotification::TYPE_SUBSCRIPTION_PAST_DUE => 'Subscription past due',
+            AdminNotification::TYPE_SYSTEM_ERROR => 'System error',
+            AdminNotification::TYPE_NEW_SIGNUP => 'New user registered',
+            default => 'New admin alert',
+        };
+
+        $priority = match ($this->alert->severity) {
+            AdminNotification::SEVERITY_CRITICAL => 'CRITICAL',
+            AdminNotification::SEVERITY_WARNING => 'ACTION / WARNING',
+            default => 'INFO',
+        };
+
+        return TelegramMessage::create()
+            ->normal()
+            ->content("Numan Freight | {$priority}\n{$title}\nAlert #{$this->alert->id}\nSign in to Numan Freight to review.")
+            ->button('Review in Numan', $this->actionUrl());
+    }
+
+    private function actionUrl(): string
+    {
+        $freight = $this->alert->metadata['freight_ulid'] ?? null;
+        $profile = $this->alert->metadata['profile_slug'] ?? null;
+
+        if ($this->alert->type === AdminNotification::TYPE_FREIGHT_SUBMITTED
+            && is_string($freight) && preg_match('/^[0-9A-HJKMNP-TV-Z]{26}$/iD', $freight) === 1) {
+            return url('/admin/freight/'.rawurlencode($freight));
+        }
+
+        if ($this->alert->type === AdminNotification::TYPE_VERIFICATION_REQUESTED
+            && is_string($profile) && preg_match('/^[a-zA-Z0-9_-]{1,255}$/D', $profile) === 1) {
+            return url('/admin/profiles/'.rawurlencode($profile));
+        }
+
+        return route('admin.system-notifications.index');
+    }
+}
