@@ -53,8 +53,14 @@ def assert_public_brand(page):
 
 
 def assert_stacked_freight_facts(page):
-    """Both information groups retain their headings, one fact per full row."""
-    for heading in ("freight-route-heading", "freight-cargo-heading"):
+    """Cargo comes first and all short facts use compact, aligned rows."""
+    cargo = page.locator("#freight-cargo-heading").bounding_box()
+    route = page.locator("#freight-route-heading").bounding_box()
+    assert cargo and route
+    assert route["y"] >= cargo["y"] + cargo["height"], (
+        "Cargo & truck must precede Route & pickup at every viewport"
+    )
+    for heading in ("freight-cargo-heading", "freight-route-heading"):
         facts = page.locator(
             f'section[aria-labelledby="{heading}"] dl > div'
         )
@@ -68,6 +74,23 @@ def assert_stacked_freight_facts(page):
         assert abs(second["x"] - first["x"]) <= 2, (
             f"{heading}: facts must share the same left edge"
         )
+        for row in (facts.nth(0), facts.nth(1)):
+            label = row.locator("dt").bounding_box()
+            value = row.locator("dd").bounding_box()
+            assert label and value
+            assert value["x"] >= label["x"] + label["width"] - 2, (
+                f"{heading}: label and value must share a compact horizontal row"
+            )
+        assert second["height"] <= 48, (
+            f"{heading}: short facts should not use oversized row spacing"
+        )
+    pickup = page.locator('section[aria-labelledby="freight-route-heading"] dl > div').filter(
+        has=page.get_by_text("Pickup date", exact=True)
+    )
+    expect(pickup.locator("dd > span")).to_have_count(0)
+    assert page.evaluate(
+        "document.documentElement.scrollWidth <= window.innerWidth + 2"
+    ), "Freight details introduce horizontal overflow"
 
 
 def owner_row(page, ulid):

@@ -83,27 +83,14 @@ function longitudeOf(place: FreightDetailsPost['origin']): number | null {
 }
 
 /** One full-width list row per fact; no paired mini-fields within a section. */
-function Fact({
-    label,
-    value,
-    detail,
-}: {
-    label: string;
-    value: React.ReactNode;
-    detail?: string;
-}) {
+function Fact({ label, value }: { label: string; value: React.ReactNode }) {
     return (
-        <div className="grid min-w-0 grid-cols-[6.25rem_minmax(0,1fr)] items-start gap-x-3 py-2.5 first:pt-0 last:pb-0 sm:grid-cols-[7rem_minmax(0,1fr)]">
-            <dt className="text-xs leading-relaxed text-muted-foreground">
+        <div className="grid min-w-0 grid-cols-[6rem_minmax(0,1fr)] items-baseline gap-x-3 py-1.5 first:pt-0 last:pb-0 sm:grid-cols-[7rem_minmax(0,1fr)]">
+            <dt className="text-xs leading-5 text-muted-foreground">
                 {label}
             </dt>
-            <dd className="min-w-0 text-sm leading-relaxed font-medium break-words whitespace-pre-line">
+            <dd className="min-w-0 text-sm leading-5 font-medium break-words whitespace-pre-line">
                 {value}
-                {detail && (
-                    <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
-                        {detail}
-                    </span>
-                )}
             </dd>
         </div>
     );
@@ -137,6 +124,7 @@ export default function FreightDetailsCard({
     const pickup = post.pickup_date
         ? formatFreightDate(post.pickup_date)
         : 'Flexible';
+    const pickupTime = post.pickup_time?.slice(0, 5);
     const pickupWindow = post.pickup_date_flexibility_days ?? 0;
     const itemDescription =
         post.cargo_description?.trim() &&
@@ -168,56 +156,16 @@ export default function FreightDetailsCard({
     return (
         <section
             aria-label="Freight details"
-            className="@container min-w-0 space-y-5"
+            className="min-w-0 space-y-3 sm:space-y-4"
         >
-            <div className="grid min-w-0 gap-6 @min-[42rem]:grid-cols-2 @min-[42rem]:gap-8">
-                <section
-                    aria-labelledby="freight-route-heading"
-                    className="min-w-0 space-y-4"
-                >
-                    <h2
-                        id="freight-route-heading"
-                        className="flex items-center gap-2 border-b border-border pb-3 text-sm font-semibold"
-                    >
-                        <Route
-                            className="size-4 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                        Route &amp; pickup
-                    </h2>
-                    <dl className="divide-y divide-border/50">
-                        <Fact
-                            label="Pickup date"
-                            value={pickup}
-                            detail={post.pickup_time?.slice(0, 5) || undefined}
-                        />
-                        {pickupWindow > 0 && (
-                            <Fact
-                                label="Pickup window"
-                                value={`+${pickupWindow} days`}
-                            />
-                        )}
-                        {offerType && <Fact label="Offer" value={offerType} />}
-                        {routeEstimate && (
-                            <Fact
-                                label="Distance / time"
-                                value={routeEstimate}
-                            />
-                        )}
-                        <Fact
-                            label="Listing"
-                            value={freightLifecycleLabel(post)}
-                        />
-                    </dl>
-                </section>
-
+            <div className="min-w-0 space-y-4 sm:space-y-5">
                 <section
                     aria-labelledby="freight-cargo-heading"
-                    className="min-w-0 space-y-4"
+                    className="min-w-0 space-y-2"
                 >
                     <h2
                         id="freight-cargo-heading"
-                        className="flex items-center gap-2 border-b border-border pb-3 text-sm font-semibold"
+                        className="flex items-center gap-2 border-b border-border pb-1.5 text-sm font-semibold"
                     >
                         <Package
                             className="size-4 text-muted-foreground"
@@ -225,17 +173,14 @@ export default function FreightDetailsCard({
                         />
                         Cargo &amp; truck
                     </h2>
-                    <div className="min-w-0 space-y-1">
-                        <p className="text-sm leading-relaxed font-semibold break-words">
-                            {post.item_name ?? 'Cargo not specified'}
-                        </p>
-                        {itemDescription && (
-                            <p className="text-sm leading-relaxed break-words whitespace-pre-line text-muted-foreground">
-                                {itemDescription}
-                            </p>
-                        )}
-                    </div>
                     <dl className="divide-y divide-border/50">
+                        <Fact
+                            label="Cargo name"
+                            value={post.item_name ?? 'Cargo not specified'}
+                        />
+                        {itemDescription && (
+                            <Fact label="Description" value={itemDescription} />
+                        )}
                         {post.cargo_type && (
                             <Fact
                                 label="Cargo type"
@@ -277,6 +222,47 @@ export default function FreightDetailsCard({
                         )}
                     </dl>
                 </section>
+
+                <section
+                    aria-labelledby="freight-route-heading"
+                    className="min-w-0 space-y-2"
+                >
+                    <h2
+                        id="freight-route-heading"
+                        className="flex items-center gap-2 border-b border-border pb-1.5 text-sm font-semibold"
+                    >
+                        <Route
+                            className="size-4 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                        Route &amp; pickup
+                    </h2>
+                    <dl className="divide-y divide-border/50">
+                        <Fact
+                            label="Pickup date"
+                            value={
+                                pickupTime ? `${pickup} · ${pickupTime}` : pickup
+                            }
+                        />
+                        {pickupWindow > 0 && (
+                            <Fact
+                                label="Pickup window"
+                                value={`+${pickupWindow} days`}
+                            />
+                        )}
+                        {offerType && <Fact label="Offer" value={offerType} />}
+                        {routeEstimate && (
+                            <Fact
+                                label="Distance / time"
+                                value={routeEstimate}
+                            />
+                        )}
+                        <Fact
+                            label="Listing"
+                            value={freightLifecycleLabel(post)}
+                        />
+                    </dl>
+                </section>
             </div>
 
             <CollapsibleRouteMap
@@ -292,7 +278,7 @@ export default function FreightDetailsCard({
             {(post.origin_site_note || post.destination_site_note) && (
                 <section
                     aria-labelledby="freight-site-notes-heading"
-                    className="space-y-3 border-t border-border pt-4"
+                    className="space-y-2 border-t border-border pt-3"
                 >
                     <h2
                         id="freight-site-notes-heading"
@@ -321,7 +307,7 @@ export default function FreightDetailsCard({
                 </section>
             )}
 
-            <p className="flex items-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+            <p className="flex items-center gap-2 border-t border-border pt-2 text-xs text-muted-foreground">
                 <CalendarDays
                     className="size-3.5 shrink-0"
                     aria-hidden="true"
