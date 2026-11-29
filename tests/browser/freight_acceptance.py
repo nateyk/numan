@@ -113,6 +113,46 @@ def assert_stacked_freight_facts(page):
     ), "Freight details introduce horizontal overflow"
 
 
+def assert_compact_discovery_card(page, fixtures):
+    """The listing exposes the essential load facts in compact, aligned rows."""
+    card = page.locator('[data-test="freight-discovery-card"]').filter(
+        has=page.locator(f'a[href="/freight/{fixtures["contact_ulid"]}"]')
+    )
+    expect(card).to_have_count(1)
+    expect(card.get_by_role("heading")).to_be_visible()
+    facts = card.locator('dl[aria-label="Freight summary"] > div')
+    assert facts.locator("dt").all_text_contents() == [
+        "Cargo", "Weight", "Truck", "Tariff", "Pickup"
+    ]
+    expect(facts.nth(0).locator("dd")).to_have_text("Browser contact freight")
+    expect(facts.nth(1).locator("dd")).to_have_text(re.compile(r"400(?:\.0+)? quintal"))
+    previous = None
+    for fact in facts.all():
+        row = fact.bounding_box()
+        label = fact.locator("dt").bounding_box()
+        value = fact.locator("dd").bounding_box()
+        assert row and label and value
+        assert value["x"] >= label["x"] + label["width"] - 2
+        if previous:
+            assert row["y"] >= previous["y"] + previous["height"] - 2
+            assert abs(row["x"] - previous["x"]) <= 2
+        previous = row
+        padding = fact.evaluate(
+            """node => {
+                const style = getComputedStyle(node);
+                return parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+            }"""
+        )
+        assert padding <= 8.5, f"Discovery fact has excessive padding: {padding}px"
+    expect(card.get_by_role("link", name=re.compile(r"View details for"))).to_have_count(1)
+    assert page.evaluate(
+        "document.documentElement.scrollWidth <= window.innerWidth + 2"
+    ), "Freight discovery introduces horizontal overflow"
+    for key in ("consignor_phone", "consignor_secondary_phone", "consignor_whatsapp",
+                "consignor_secondary_whatsapp", "consignor_email"):
+        assert fixtures[key] not in page.content()
+
+
 def owner_row(page, ulid):
     return page.locator("tbody tr").filter(
         has=page.locator(f'a[href="/freight/{ulid}"]')
@@ -260,10 +300,7 @@ def transporter_contact_privacy(browser, fixtures):
         sign_in(page, fixtures["transporter_email"])
         page.goto(f"{BASE_URL}/freight")
         assert_public_brand(page)
-        expect(page.locator(f'a[href="/freight/{fixtures["contact_ulid"]}"]:visible').first).to_be_visible()
-        assert page.evaluate(
-            "document.documentElement.scrollWidth <= window.innerWidth + 2"
-        ), "Freight discovery introduces horizontal overflow at 390px"
+        assert_compact_discovery_card(page, fixtures)
         page.screenshot(path=str(EVIDENCE / "mobile-transporter-discovery.png"), full_page=True)
 
         page.goto(f"{BASE_URL}/freight/{fixtures['contact_ulid']}")
@@ -305,6 +342,9 @@ def transporter_contact_privacy(browser, fixtures):
     page = desktop.new_page()
     try:
         sign_in(page, fixtures["transporter_email"])
+        page.goto(f"{BASE_URL}/freight")
+        assert_compact_discovery_card(page, fixtures)
+        page.screenshot(path=str(EVIDENCE / "desktop-transporter-discovery.png"), full_page=True)
         page.goto(f"{BASE_URL}/freight/{fixtures['contact_ulid']}")
         assert_stacked_freight_facts(page)
         expect(page.locator('a[href="https://wa.me/251911777888"]')).to_be_visible()

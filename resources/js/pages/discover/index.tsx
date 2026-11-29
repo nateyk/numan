@@ -2,13 +2,11 @@ import {
     DiscoveryFooter,
     DiscoveryHeader,
 } from '@/components/freight/discovery-chrome';
-import {
-    formatDistance,
-    formatDuration,
-} from '@/components/freight/format-route';
+import FreightDiscoveryCard, {
+    type Freight,
+} from '@/components/freight/freight-discovery-card';
 import LocationSearchInput from '@/components/maps/location-search-input';
 import { PostFreightButton } from '@/components/profile/post-freight-button';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -27,74 +25,19 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    formatFreightDate,
-    freightLifecycleLabel,
-    freightPublicationLabel,
-} from '@/lib/freight-dates';
 import { freightRoute } from '@/lib/freight-route';
 import type { SharedData } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     AlertTriangle,
-    ArrowRight,
-    Banknote,
-    Calendar,
     ChevronDown,
-    MapPin,
     Package,
     Search,
     SlidersHorizontal,
-    Truck,
-    Weight,
     X,
 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
-
-interface Freight {
-    id: number;
-    ulid: string;
-    status: string;
-    cargo_description: string | null;
-    item_name?: string | null;
-    actual_weight?: string | null;
-    weight_unit?: string | null;
-    tariff_amount?: string | null;
-    tariff_currency?: string | null;
-    pickup_date: string | null;
-    expires_on?: string | null;
-    created_at?: string | null;
-    published_at?: string | null;
-    pickup_time?: string | null;
-    truck_count?: number | null;
-    /**
-     * FreightPostResource sends origin / destination / cargo_type /
-     * truck_type. A bare Eloquent model serialises the same relations as
-     * origin_location / destination_location instead, so both are declared
-     * and read through freightRoute() rather than picked apart here.
-     */
-    origin?: { id: number; name: string; region_name: string };
-    destination?: { id: number; name: string; region_name: string };
-    origin_location?: { id: number; name: string; region_name: string };
-    destination_location?: { id: number; name: string; region_name: string };
-    cargo_type?: { name: string };
-    truck_type?: { name: string };
-    routeSnapshot?: {
-        distance_meters: number;
-        duration_seconds: number;
-    } | null;
-    route_snapshot?: {
-        distance_meters: number;
-        duration_seconds: number;
-    } | null;
-    /**
-     * The only owner-related fact a browse card receives. The identity itself
-     * is never sent here; the detail page unlocks it for the owner or after a
-     * reveal.
-     */
-    is_own_post: boolean;
-}
 
 interface Props {
     freight: {
@@ -902,264 +845,32 @@ export default function DiscoverIndex({
                                     className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3"
                                     role="list"
                                 >
-                                    {safeFreight.data.map((f) => {
-                                        // One reader for the route, whichever
-                                        // key shape the payload used. Reading
-                                        // originLocation here against a
-                                        // FreightPostResource payload is what
-                                        // put a dash on the card.
-                                        const {
-                                            origin,
-                                            destination,
-                                            cargoType,
-                                            truckType,
-                                        } = freightRoute(f);
-                                        const isOwn = f.is_own_post;
-                                        const snapshot =
-                                            f.route_snapshot ?? f.routeSnapshot;
-                                        const distanceText =
-                                            snapshot?.distance_meters != null
-                                                ? formatDistance(
-                                                      snapshot.distance_meters,
-                                                  )
-                                                : '';
-                                        const durationText =
-                                            snapshot?.duration_seconds != null
-                                                ? formatDuration(
-                                                      snapshot.duration_seconds,
-                                                  )
-                                                : '';
-                                        const interest = interestsEnabled
-                                            ? safeInterestMap?.[f.id]
-                                            : undefined;
-                                        const titleId = `freight-${f.ulid}-title`;
-                                        return (
-                                            <Card
-                                                key={f.ulid}
-                                                role="listitem"
-                                                aria-labelledby={titleId}
-                                                className="flex flex-col gap-0 overflow-hidden border bg-card py-0 shadow-none"
-                                            >
-                                                <div className="flex flex-1 flex-col gap-3 p-4">
-                                                    <div className="space-y-1.5">
-                                                        <div className="flex items-start justify-between gap-2">
-                                                            <h3
-                                                                id={titleId}
-                                                                className="flex min-w-0 flex-1 items-start gap-2 text-sm leading-5 font-semibold tracking-tight"
-                                                            >
-                                                                <MapPin
-                                                                    aria-hidden="true"
-                                                                    className="mt-0.5 size-4 shrink-0 text-primary"
-                                                                />
-                                                                <span className="min-w-0 break-words">
-                                                                    {origin?.name ??
-                                                                        '—'}
-                                                                    <ArrowRight
-                                                                        aria-hidden="true"
-                                                                        className="mx-1.5 inline size-3.5 shrink-0 align-middle text-muted-foreground"
-                                                                    />
-                                                                    {destination?.name ??
-                                                                        '—'}
-                                                                </span>
-                                                            </h3>
-                                                            <Badge
-                                                                variant={
-                                                                    interest &&
-                                                                    [
-                                                                        'rejected',
-                                                                        'withdrawn',
-                                                                    ].includes(
-                                                                        interest.status,
-                                                                    )
-                                                                        ? 'destructive'
-                                                                        : 'outline'
-                                                                }
-                                                                className="shrink-0 rounded-md px-2 py-0.5 text-xs font-medium capitalize"
-                                                                aria-label={`Status: ${interest ? interest.status : isOwn ? 'Your Post' : 'Active'}`}
-                                                            >
-                                                                {interest
-                                                                    ? interest.status
-                                                                    : isOwn
-                                                                      ? 'Your Post'
-                                                                      : 'Active'}
-                                                            </Badge>
-                                                        </div>
-                                                        {(distanceText ||
-                                                            durationText) && (
-                                                            <p className="pl-6 text-xs text-muted-foreground">
-                                                                {distanceText}
-                                                                {distanceText &&
-                                                                    durationText &&
-                                                                    ' · '}
-                                                                {durationText}
-                                                            </p>
-                                                        )}
-                                                    </div>
-
-                                                    <div className="border-t border-border/70 pt-3">
-                                                        <p
-                                                            className="line-clamp-2 text-sm leading-5 font-medium"
-                                                            title={
-                                                                f.item_name ??
-                                                                cargoType?.name ??
-                                                                'General cargo'
-                                                            }
-                                                        >
-                                                            {f.item_name ??
-                                                                cargoType?.name ??
-                                                                'General cargo'}
-                                                        </p>
-                                                    </div>
-
-                                                    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                                                        <div className="min-w-0">
-                                                            <dt className="mb-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                                                                <Calendar
-                                                                    aria-hidden="true"
-                                                                    className="size-3.5"
-                                                                />
-                                                                Pickup
-                                                            </dt>
-                                                            <dd className="font-medium break-words">
-                                                                {formatFreightDate(
-                                                                    f.pickup_date,
-                                                                )}
-                                                                {f.pickup_time &&
-                                                                    ` · ${String(f.pickup_time).slice(0, 5)}`}
-                                                            </dd>
-                                                        </div>
-                                                        <div className="min-w-0">
-                                                            <dt className="mb-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                                                                <Weight
-                                                                    aria-hidden="true"
-                                                                    className="size-3.5"
-                                                                />
-                                                                Weight
-                                                            </dt>
-                                                            <dd className="font-medium break-words">
-                                                                {f.actual_weight
-                                                                    ? `${f.actual_weight} ${f.weight_unit ?? 'ton'}`
-                                                                    : '—'}
-                                                            </dd>
-                                                        </div>
-                                                        <div className="min-w-0">
-                                                            <dt className="mb-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                                                                <Banknote
-                                                                    aria-hidden="true"
-                                                                    className="size-3.5"
-                                                                />
-                                                                Tariff
-                                                            </dt>
-                                                            <dd className="font-semibold break-words">
-                                                                {f.tariff_amount
-                                                                    ? `${Number(f.tariff_amount).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${f.tariff_currency ?? 'ETB'}`
-                                                                    : '—'}
-                                                            </dd>
-                                                        </div>
-                                                        <div className="min-w-0">
-                                                            <dt className="mb-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                                                                <Truck
-                                                                    aria-hidden="true"
-                                                                    className="size-3.5"
-                                                                />
-                                                                Trucks
-                                                            </dt>
-                                                            <dd className="font-medium break-words">
-                                                                {truckType?.name ??
-                                                                    'Any'}
-                                                                {f.truck_count
-                                                                    ? ` ×${f.truck_count}`
-                                                                    : ''}
-                                                            </dd>
-                                                        </div>
-                                                    </dl>
-                                                    <p className="text-xs text-muted-foreground">
-                                                        {freightPublicationLabel(
-                                                            f,
-                                                        )}
-                                                        {' · '}
-                                                        {freightLifecycleLabel(
-                                                            f,
-                                                        )}
-                                                    </p>
-                                                </div>
-                                                <div className="flex gap-2 border-t border-border/70 px-4 py-3">
-                                                    <Button
-                                                        asChild
-                                                        className="min-h-11 flex-1 text-sm"
-                                                    >
-                                                        <Link
-                                                            href={`/freight/${f.ulid}`}
-                                                            aria-label={`View details for ${origin?.name ?? 'freight'} to ${destination?.name ?? ''}`}
-                                                        >
-                                                            View Details
-                                                        </Link>
-                                                    </Button>
-                                                    {isOwn ? null : interest ? (
-                                                        <Button
-                                                            variant="outline"
-                                                            className="min-h-11 flex-1 text-sm capitalize"
-                                                            onClick={() =>
-                                                                interest.status !==
-                                                                    'rejected' &&
-                                                                interest.status !==
-                                                                    'withdrawn' &&
-                                                                router.post(
-                                                                    `/interests/${interest.id}/withdraw`,
-                                                                    {},
-                                                                    {
-                                                                        preserveScroll: true,
-                                                                    },
-                                                                )
-                                                            }
-                                                            disabled={
-                                                                interest.status ===
-                                                                    'rejected' ||
-                                                                interest.status ===
-                                                                    'withdrawn'
-                                                            }
-                                                            aria-label={
-                                                                interest.status ===
-                                                                    'rejected' ||
-                                                                interest.status ===
-                                                                    'withdrawn'
-                                                                    ? `Interest ${interest.status}`
-                                                                    : 'Withdraw interest'
-                                                            }
-                                                        >
-                                                            {interest.status ===
-                                                                'rejected' ||
-                                                            interest.status ===
-                                                                'withdrawn'
-                                                                ? interest.status
-                                                                : 'Leave'}
-                                                        </Button>
-                                                    ) : interestsEnabled ? (
-                                                        <Button
-                                                            variant="secondary"
-                                                            className="min-h-11 flex-1 text-sm"
-                                                            onClick={() => {
-                                                                if (
-                                                                    !auth?.user
-                                                                ) {
-                                                                    router.visit(
-                                                                        '/login',
-                                                                    );
-                                                                    return;
-                                                                }
-                                                                setPendingInterest(
-                                                                    f,
-                                                                );
-                                                            }}
-                                                            aria-label={`Express interest in ${origin?.name ?? 'freight'} to ${destination?.name ?? ''}`}
-                                                        >
-                                                            Express Interest
-                                                        </Button>
-                                                    ) : null}
-                                                </div>
-                                            </Card>
-                                        );
-                                    })}
+                                    {safeFreight.data.map((f) => (
+                                        <FreightDiscoveryCard
+                                            key={f.ulid}
+                                            post={f}
+                                            interest={
+                                                interestsEnabled
+                                                    ? safeInterestMap[f.id]
+                                                    : undefined
+                                            }
+                                            interestsEnabled={interestsEnabled}
+                                            onExpressInterest={() => {
+                                                if (!auth?.user) {
+                                                    router.visit('/login');
+                                                    return;
+                                                }
+                                                setPendingInterest(f);
+                                            }}
+                                            onWithdrawInterest={(id) =>
+                                                router.post(
+                                                    `/interests/${id}/withdraw`,
+                                                    {},
+                                                    { preserveScroll: true },
+                                                )
+                                            }
+                                        />
+                                    ))}
                                 </div>
                             )}
                             {safeFreight.links &&
