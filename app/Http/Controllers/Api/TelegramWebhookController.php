@@ -64,12 +64,17 @@ class TelegramWebhookController extends Controller
             return response()->noContent();
         }
 
+        $username = data_get($message, 'from.username');
+        $username = is_string($username) && preg_match('/^[A-Za-z0-9_]{5,32}$/D', $username) === 1
+            ? $username
+            : null;
+
         TelegramAccount::query()->updateOrCreate(
             ['user_id' => $userId],
-            ['chat_id' => $chatId]
+            ['chat_id' => $chatId, 'telegram_username' => $username]
         );
 
-        $this->reply($chatId, 'Connected! You will receive your freight approvals, interest updates and connection alerts here. Send /stop to disconnect.');
+        $this->reply($chatId, 'Connected! Return to your Numan Freight notification settings. Administrators can enable private admin alerts from System Alerts. Send /stop to disconnect.');
 
         return response()->noContent();
     }
