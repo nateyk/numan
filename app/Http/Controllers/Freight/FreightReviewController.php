@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Freight;
 use App\Enums\FreightPostStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SubmitFreightPostRequest;
+use App\Models\AdminNotification;
 use App\Models\FreightPost;
 use App\Models\Workspace;
+use App\Services\AdminNotificationService;
 use App\Services\FreightCompletionService;
 use App\Services\MarketplaceEntitlementService;
 use Illuminate\Http\RedirectResponse;
@@ -88,6 +90,14 @@ class FreightReviewController extends Controller
                 'reason' => 'Submitted for review',
                 'moderator_id' => $request->user()->id,
             ]);
+
+            app(AdminNotificationService::class)->create(
+                AdminNotification::TYPE_FREIGHT_SUBMITTED,
+                AdminNotification::SEVERITY_WARNING,
+                'Freight review requested',
+                'A freight post is waiting for moderation.',
+                ['freight_ulid' => $post->ulid],
+            );
 
             return redirect()->route('freight.index')->with('success', 'Freight submitted for review.');
         });
