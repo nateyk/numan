@@ -227,7 +227,7 @@ export default function FreightShow({
                 <DiscoveryHeader canRegister={canRegister} />
 
                 <main>
-                    <div className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
+                    <div className="mx-auto w-full max-w-7xl px-4 pt-3 sm:px-6 sm:pt-6 lg:px-8">
                         <Button variant="ghost" size="sm" asChild>
                             <Link href="/freight">
                                 <ArrowLeft className="mr-2 size-4" /> Back to
@@ -263,12 +263,12 @@ export default function FreightShow({
                         )}
                     </div>
 
-                    <section className="py-6">
+                    <section className="py-3 sm:py-6">
                         <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-                            <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-                                <h1 className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+                            <div className="mb-3 flex flex-wrap items-start justify-between gap-2 sm:mb-6">
+                                <h1 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xl font-semibold tracking-tight sm:gap-x-3 sm:text-3xl">
                                     <MapPin
-                                        className="size-6 shrink-0 text-primary"
+                                        className="size-5 shrink-0 text-primary sm:size-6"
                                         aria-hidden="true"
                                     />
                                     <span className="min-w-0 break-words">
@@ -306,7 +306,7 @@ export default function FreightShow({
                                 )}
                             </div>
 
-                            <div className="grid items-start gap-6 lg:grid-cols-12">
+                            <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-12">
                                 {/* Wide: Freight Details on the left, Consignor Poster
                                     with the action buttons on the right. Compact: they
                                     stack in this order, so the details — what a
