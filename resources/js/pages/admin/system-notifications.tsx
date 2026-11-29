@@ -1,3 +1,4 @@
+import AdminTelegramAlertSettings, { type AdminTelegramSettings } from '@/components/admin/admin-telegram-alert-settings';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import AdminLayout from '@/layouts/admin-layout';
@@ -31,6 +32,7 @@ interface PaginationLink {
 }
 
 interface SystemNotificationsProps {
+    telegram: AdminTelegramSettings;
     notifications: {
         data: NotificationItem[];
         links: PaginationLink[];
@@ -74,6 +76,8 @@ const TYPE_LABELS: Record<string, string> = {
     subscription_past_due: 'Subscription Past Due',
     system_error: 'System Error',
     new_signup: 'New Signup',
+    freight_submitted: 'Freight Review',
+    verification_requested: 'Profile Verification',
 };
 
 function formatTime(iso: string): string {
@@ -99,6 +103,7 @@ function formatRelative(iso: string): string {
 }
 
 export default function SystemNotifications({
+    telegram,
     notifications,
     filters,
     summary,
@@ -176,6 +181,8 @@ export default function SystemNotifications({
                         )}
                     </div>
                 </div>
+
+                <AdminTelegramAlertSettings telegram={telegram} />
 
                 {/* Summary Cards */}
                 <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
