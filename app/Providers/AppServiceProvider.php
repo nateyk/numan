@@ -12,12 +12,14 @@ use App\Listeners\LogFailedLogin;
 use App\Listeners\LogNotificationDelivery;
 use App\Listeners\LogSuccessfulLogin;
 use App\Listeners\LogWebhookCall;
+use App\Models\AdminNotification;
 use App\Models\FeatureFlag;
 use App\Models\FreightInterest;
 use App\Models\FreightPost;
 use App\Models\MarketplaceConnection;
 use App\Models\Workspace;
 use App\Observers\ActivityLogObserver;
+use App\Observers\AdminNotificationObserver;
 use App\Observers\TelegramFreightPostObserver;
 use App\Policies\FreightInterestPolicy;
 use App\Policies\FreightPostPolicy;
@@ -85,6 +87,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Activity::observe(ActivityLogObserver::class);
+        AdminNotification::observe(AdminNotificationObserver::class);
         FreightPost::observe(TelegramFreightPostObserver::class);
 
         Gate::policy(Workspace::class, WorkspacePolicy::class);
