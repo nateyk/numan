@@ -153,6 +153,44 @@ def assert_compact_discovery_card(page, fixtures):
         assert fixtures[key] not in page.content()
 
 
+def assert_location_autocomplete(page):
+    """Changing or clearing a query must never resurrect an outdated result."""
+    calls = []
+
+    def respond(route):
+        from urllib.parse import parse_qs, urlparse
+
+        params = parse_qs(urlparse(route.request.url).query)
+        term = params["q"][0]
+        calls.append((term, params.get("local_only")))
+        route.fulfill(
+            json={"locations": [{
+                "id": 123 if term == "Adama" else 456,
+                "name": term,
+                "region_name": "Oromia",
+                "type": "town",
+            }]}
+        )
+
+    pattern = "**/locations/search?*"
+    page.route(pattern, respond)
+    try:
+        field = page.get_by_role("combobox", name="Origin location")
+        field.fill("Adama")
+        expect(page.get_by_role("option", name=re.compile("Adama"))).to_be_visible()
+        field.fill("Hawassa")
+        expect(page.get_by_role("option", name=re.compile("Adama"))).to_have_count(0)
+        expect(page.get_by_role("option", name=re.compile("Hawassa"))).to_be_visible()
+        field.fill("Semera")
+        page.get_by_role("button", name="Clear Origin location").click()
+        expect(field).to_have_value("")
+        expect(page.get_by_role("option", name=re.compile("Hawassa"))).to_have_count(0)
+        expect(page.get_by_role("button", name="Search OpenStreetMap")).to_have_count(0)
+        assert calls and all(local == ["1"] for _, local in calls)
+    finally:
+        page.unroute(pattern, respond)
+
+
 def owner_row(page, ulid):
     return page.locator("tbody tr").filter(
         has=page.locator(f'a[href="/freight/{ulid}"]')
@@ -301,6 +339,7 @@ def transporter_contact_privacy(browser, fixtures):
         page.goto(f"{BASE_URL}/freight")
         assert_public_brand(page)
         assert_compact_discovery_card(page, fixtures)
+        assert_location_autocomplete(page)
         page.screenshot(path=str(EVIDENCE / "mobile-transporter-discovery.png"), full_page=True)
 
         page.goto(f"{BASE_URL}/freight/{fixtures['contact_ulid']}")
