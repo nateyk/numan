@@ -309,3 +309,18 @@ it('the discovery filter still matches a real location id', function () {
         ->assertOk()
         ->assertInertia(fn ($page) => $page->where('freight.data', fn ($posts) => count($posts) === 2));
 });
+
+it('ranks exact and prefix location names ahead of other directory matches', function () {
+    $region = Location::factory()->create(['name' => 'A town', 'region_name' => 'Adama', 'is_major_town' => true]);
+    $contains = Location::factory()->create(['name' => 'New Adama', 'is_major_town' => true]);
+    $prefix = Location::factory()->create(['name' => 'Adama Zuria', 'is_major_town' => true]);
+    $exact = Location::factory()->create(['name' => 'Adama', 'is_major_town' => false]);
+    Location::factory()->inactive()->create(['name' => 'Adama', 'is_major_town' => true]);
+    Http::fake();
+
+    $response = $this->getJson('/locations/search?q=adama&local_only=1')->assertOk();
+
+    expect(collect($response->json('locations'))->pluck('id')->all())
+        ->toBe([$exact->id, $prefix->id, $contains->id, $region->id]);
+    Http::assertNothingSent();
+});

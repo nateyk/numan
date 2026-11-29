@@ -77,10 +77,14 @@ export default function LocationSearchInput({
     const [noResultsYet, setNoResultsYet] = useState(false);
     const containerRef = useRef<HTMLDivElement | null>(null);
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const requestRef = useRef<AbortController | null>(null);
+    const [searchError, setSearchError] = useState(false);
 
     useEffect(() => {
         return () => {
             if (timerRef.current) clearTimeout(timerRef.current);
+            requestRef.current?.abort();
+            requestRef.current = null;
         };
     }, []);
 
@@ -88,6 +92,10 @@ export default function LocationSearchInput({
         if (containerRef.current) {
             const handleClick = (e: MouseEvent) => {
                 if (!containerRef.current?.contains(e.target as Node)) {
+                    if (timerRef.current) clearTimeout(timerRef.current);
+                    requestRef.current?.abort();
+                    requestRef.current = null;
+                    setLoading(false);
                     setOpen(false);
                 }
             };
@@ -96,65 +104,93 @@ export default function LocationSearchInput({
         }
     }, []);
 
-    const search = (q: string) => {
-        setQuery(q);
+    const cancelSearch = () => {
         if (timerRef.current) clearTimeout(timerRef.current);
+        requestRef.current?.abort();
+        requestRef.current = null;
+        setLoading(false);
+    };
+
+    const searchLocations = async (
+        term: string,
+        includeExternal: boolean,
+        controller: AbortController,
+    ) => {
+        try {
+            const params = new URLSearchParams({
+                q: term,
+                type,
+                country,
+                local_only: includeExternal ? '0' : '1',
+            });
+            const url = `/locations/search?${params.toString()}`;
+            const res = await fetch(url, { signal: controller.signal });
+
+            if (!res.ok) throw new Error('Location search failed');
+            const data = await res.json();
+
+            if (requestRef.current !== controller) return;
+
+            const seen = new Set<string>();
+            const locations: Location[] = data.locations ?? [];
+            const deduplicated = locations.filter((loc) => {
+                const key =
+                    loc.osm_id != null
+                        ? `osm:${loc.osm_type}:${loc.osm_id}`
+                        : `local:${loc.id}`;
+
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
+
+            setResults(deduplicated);
+            setNoResultsYet(deduplicated.length === 0);
+        } catch {
+            if (requestRef.current === controller) setSearchError(true);
+        } finally {
+            if (requestRef.current === controller) {
+                requestRef.current = null;
+                setLoading(false);
+            }
+        }
+    };
+
+    const startSearch = (term: string, includeExternal = false) => {
+        cancelSearch();
+        setSearchError(false);
         setNoResultsYet(false);
 
-        if (q.length < 2) {
+        if (term.length < 2) {
             setResults([]);
             setOpen(false);
             return;
         }
-        timerRef.current = setTimeout(async () => {
-            setLoading(true);
-            try {
-                const params = new URLSearchParams({
-                    q: q,
-                    type: type,
-                    country: country,
-                });
 
-                if (localOnly) {
-                    params.set('local_only', '1');
-                }
+        const controller = new AbortController();
+        requestRef.current = controller;
+        setLoading(true);
+        setOpen(true);
 
-                const res = await fetch(
-                    `/locations/search?${params.toString()}`,
-                );
+        if (includeExternal) {
+            void searchLocations(term, true, controller);
+        } else {
+            setResults([]);
+            timerRef.current = setTimeout(() => {
+                void searchLocations(term, false, controller);
+            }, debounceMs);
+        }
+    };
 
-                if (res.ok) {
-                    const data = await res.json();
-
-                    const seen = new Set<string>();
-                    const deduplicated = (data.locations ?? []).filter(
-                        (loc: Location) => {
-                            // Two OSM features can share a display name, so key on the
-                            // feature id when there is one.
-                            const key =
-                                loc.osm_id != null
-                                    ? `osm:${loc.osm_type}:${loc.osm_id}`
-                                    : `name:${loc.name.toLowerCase().trim()}|${loc.region_name.toLowerCase().trim()}`;
-
-                            if (seen.has(key)) return false;
-                            seen.add(key);
-                            return true;
-                        },
-                    );
-
-                    setResults(deduplicated);
-                    setNoResultsYet(deduplicated.length === 0);
-                    setOpen(true);
-                }
-            } catch {
-                setOpen(false);
-            } finally {
-                setLoading(false);
-            }
-        }, debounceMs);
+    const search = (q: string) => {
+        setQuery(q);
+        startSearch(q.trim());
     };
 
     const selectLocation = (loc: Location) => {
+        cancelSearch();
+        setNoResultsYet(false);
+        setSearchError(false);
         setQuery(`${loc.name}, ${loc.region_name}`);
         setOpen(false);
         setResults([]);
@@ -176,6 +212,9 @@ export default function LocationSearchInput({
     };
 
     const clear = () => {
+        cancelSearch();
+        setNoResultsYet(false);
+        setSearchError(false);
         setQuery('');
         setResults([]);
         setOpen(false);
@@ -191,7 +230,10 @@ export default function LocationSearchInput({
                     id={id}
                     value={query}
                     onChange={(e) => search(e.target.value)}
-                    onFocus={() => query.length >= 2 && setOpen(true)}
+                    onFocus={() => {
+                        if (results.length > 0 || noResultsYet || searchError)
+                            setOpen(true);
+                    }}
                     placeholder={placeholder}
                     className="pr-9 pl-9"
                     aria-label={ariaLabel ?? placeholder}
@@ -210,7 +252,7 @@ export default function LocationSearchInput({
                     </button>
                 )}
             </div>
-            {open && (results.length > 0 || loading || !noResultsYet) && (
+            {open && (
                 <div
                     role="listbox"
                     aria-label={ariaLabel ?? 'Location results'}
@@ -239,10 +281,27 @@ export default function LocationSearchInput({
                         ))
                     )}
 
-                    {!loading && results.length === 0 && (
+                    {!loading && searchError && (
+                        <div
+                            role="status"
+                            className="px-3 py-4 text-center text-sm text-muted-foreground"
+                        >
+                            Location search unavailable. Try again.
+                        </div>
+                    )}
+                    {!loading && !searchError && noResultsYet && (
                         <div className="px-3 py-4 text-center text-sm text-muted-foreground">
                             No locations found.
                         </div>
+                    )}
+                    {!localOnly && !loading && results.length < 10 && (
+                        <button
+                            type="button"
+                            onClick={() => startSearch(query.trim(), true)}
+                            className="w-full border-t px-3 py-2 text-left text-sm font-medium text-primary hover:bg-accent focus:bg-accent focus:outline-none"
+                        >
+                            Search OpenStreetMap
+                        </button>
                     )}
                 </div>
             )}

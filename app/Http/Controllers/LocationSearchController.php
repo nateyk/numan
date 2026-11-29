@@ -112,11 +112,20 @@ class LocationSearchController extends Controller
      */
     private function searchLocal(string $term, string $type): Collection
     {
+        $name = mb_strtolower($term);
+        $literal = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $name);
+
         $query = Location::query()
             ->active()
             ->search($term)
+            ->orderByRaw("CASE WHEN LOWER(name) = ? THEN 0 WHEN LOWER(name) LIKE ? ESCAPE '!' THEN 1 WHEN LOWER(name) LIKE ? ESCAPE '!' THEN 2 ELSE 3 END", [
+                $name,
+                $literal.'%',
+                '%'.$literal.'%',
+            ])
             ->orderByDesc('is_major_town')
-            ->orderBy('name');
+            ->orderBy('name')
+            ->orderBy('id');
 
         match ($type) {
             'freight' => $query->where('is_major_town', true),

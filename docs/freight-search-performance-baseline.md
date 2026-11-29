@@ -67,3 +67,25 @@ or route geometry and that local lookup makes no outbound HTTP calls.
 
 No speed improvement is claimed until measured; timing samples are diagnostic,
 not machine-dependent CI pass/fail limits.
+
+## Phase 1 CI checkpoint
+
+Commit `038b90c`, GitHub Actions PHP 8.4, SQLite, 24 synthetic visible loads.
+One warm sample per scenario; response size is uncompressed.
+
+| Scenario | Queries | SQL ms | Request ms | Bytes |
+| --- | ---: | ---: | ---: | ---: |
+| latest | 15 | 0.97 | 31.15 | 25978 |
+| origin_filter | 16 | 0.97 | 30.84 | 26035 |
+| multi_term_search | 15 | 1.45 | 32.10 | 26078 |
+| distance_sort | 15 | 1.01 | 31.07 | 26090 |
+| second_page | 15 | 0.89 | 30.66 | 26012 |
+| no_match | 6 | 0.55 | 12.70 | 11375 |
+| location_local | 3 | 0.24 | 4.09 | 188 |
+
+Phase 2 starts with local-only autocomplete, request cancellation, immediate
+clearing of outdated results and exact/prefix ranking. External search remains
+an explicit action in the shared picker where external results are supported;
+discovery filters remain local-only. Provider-wide throttling and caching,
+alias coverage, and the server-side external-provider policy are follow-up
+work within Phase 2, not claimed complete by this change.
