@@ -62,6 +62,8 @@ class AdminNotificationController extends Controller
                 AdminNotification::TYPE_SUBSCRIPTION_PAST_DUE,
                 AdminNotification::TYPE_SYSTEM_ERROR,
                 AdminNotification::TYPE_NEW_SIGNUP,
+                AdminNotification::TYPE_FREIGHT_SUBMITTED,
+                AdminNotification::TYPE_VERIFICATION_REQUESTED,
             ],
             'severities' => [
                 AdminNotification::SEVERITY_INFO,
