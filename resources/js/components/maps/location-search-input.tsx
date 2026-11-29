@@ -123,10 +123,8 @@ export default function LocationSearchInput({
                 country,
                 local_only: includeExternal ? '0' : '1',
             });
-            const res = await fetch(
-                `/locations/search?${params.toString()}`,
-                { signal: controller.signal },
-            );
+            const url = `/locations/search?${params.toString()}`;
+            const res = await fetch(url, { signal: controller.signal });
 
             if (!res.ok) throw new Error('Location search failed');
             const data = await res.json();
@@ -134,18 +132,17 @@ export default function LocationSearchInput({
             if (requestRef.current !== controller) return;
 
             const seen = new Set<string>();
-            const deduplicated = (data.locations ?? []).filter(
-                (loc: Location) => {
-                    const key =
-                        loc.osm_id != null
-                            ? `osm:${loc.osm_type}:${loc.osm_id}`
-                            : `local:${loc.id}`;
+            const locations: Location[] = data.locations ?? [];
+            const deduplicated = locations.filter((loc) => {
+                const key =
+                    loc.osm_id != null
+                        ? `osm:${loc.osm_type}:${loc.osm_id}`
+                        : `local:${loc.id}`;
 
-                    if (seen.has(key)) return false;
-                    seen.add(key);
-                    return true;
-                },
-            );
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
 
             setResults(deduplicated);
             setNoResultsYet(deduplicated.length === 0);
