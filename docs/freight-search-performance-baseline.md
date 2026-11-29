@@ -1,0 +1,69 @@
+# Freight search and performance baseline
+
+Phase 1 of the Numan Freight search, performance and SEO roadmap.
+
+## Run the baseline
+
+Run against an isolated testing database only (RefreshDatabase creates or resets
+test schema; never point it at a production or shared database).
+
+```sh
+php artisan test --group=freight-performance
+```
+
+The normal PHP feature-test CI also runs this benchmark. Look for
+`FREIGHT_BASELINE` in its job output. Each JSON line contains the scenario,
+database driver, SQL query count, cumulative SQL milliseconds, PHP test-request
+milliseconds and uncompressed response bytes. Only aggregate metrics are emitted;
+SQL, bindings, credentials and response bodies are never printed.
+
+The feature test uses synthetic data: 24 visible loads with routes, plus one
+hidden, one draft and one expired load. It warms each scenario once before
+measuring a second request. External HTTP is faked. No production records are
+created, no real external services are contacted, and no production code is
+changed by this phase.
+
+| Scenario | Expected results |
+| --- | --- |
+| Latest | 24 total, 12 on page |
+| Origin filter | 16 total, 12 on page |
+| Multi-term route search | 16 total, 12 on page |
+| Distance ascending | 24 total, nearest first |
+| Second page | 24 total, 12 on page |
+| No match | 0 |
+| Local location search | 1 directory match |
+
+The benchmark also checks that the discovery page does not expose owner identity
+or route geometry and that local lookup makes no outbound HTTP calls.
+
+## Comparing subsequent changes
+
+- Use identical fixtures, database engine, PHP version and cache configuration.
+- Record the commit SHA and baseline lines before and after every optimization.
+- Compare query count and response bytes directly. Repeat runs to estimate
+  latency distributions; a single warm sample is not a p95.
+- Use an isolated MySQL 8.0 test database and repeat with larger synthetic
+  datasets before choosing composite indexes or replacing search logic.
+- Inspect EXPLAIN ANALYZE for the actual filtered and sorted queries on a
+  representative database. Avoid speculative indexes.
+- Measure real HTTP TTFB, LCP, INP and CLS separately in a deployed environment.
+  The PHP feature test cannot measure browser/network performance.
+- Keep authorization, hidden/expired filtering, distance ordering, pagination
+  and contact privacy regression checks intact.
+
+## Roadmap
+
+1. Capture baseline measurements and repeat on representative MySQL data.
+2. Location autocomplete request cancellation, local lookup ranking and cache,
+   rate limiting, explicit external lookup/provider compliance.
+3. Slim discovery SQL selections and listing resource; optimize search and
+   distance sort using query plans.
+4. Normalize filter inputs and preserve consistent state/partial reloads.
+5. Reduce frontend assets and unnecessary shared props.
+6. Technical SEO: indexable public pages only, sitemap, canonical metadata and
+   SSR verification. Keep authenticated freight URLs and data protected.
+7. Public freight content strategy and keyword mapping.
+8. Production acceptance and regression monitoring.
+
+No speed improvement is claimed until measured; timing samples are diagnostic,
+not machine-dependent CI pass/fail limits.
