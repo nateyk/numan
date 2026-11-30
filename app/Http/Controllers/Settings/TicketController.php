@@ -165,6 +165,7 @@ class TicketController extends Controller
 
         return back()->with('success', 'Ticket reopened successfully.');
     }
+
     private function notifyAdmins(Ticket $ticket, string $type): void
     {
         $title = match ($type) {
