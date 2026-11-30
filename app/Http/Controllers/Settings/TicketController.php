@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Settings;
 use App\Enums\TicketPriority;
 use App\Enums\TicketStatus;
 use App\Http\Controllers\Controller;
+use App\Models\AdminNotification;
 use App\Models\Ticket;
+use App\Services\AdminNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -52,16 +55,22 @@ class TicketController extends Controller
             'priority' => ['required', Rule::enum(TicketPriority::class)],
         ]);
 
-        $ticket = $request->user()->tickets()->create([
-            'subject' => $validated['subject'],
-            'priority' => $validated['priority'],
-            'workspace_id' => $request->user()->current_workspace_id,
-        ]);
+        $ticket = DB::transaction(function () use ($request, $validated): Ticket {
+            $ticket = $request->user()->tickets()->create([
+                'subject' => $validated['subject'],
+                'priority' => $validated['priority'],
+                'workspace_id' => $request->user()->current_workspace_id,
+            ]);
 
-        $ticket->replies()->create([
-            'user_id' => $request->user()->id,
-            'content' => $validated['content'],
-        ]);
+            $ticket->replies()->create([
+                'user_id' => $request->user()->id,
+                'content' => $validated['content'],
+            ]);
+
+            $this->notifyAdmins($ticket, AdminNotification::TYPE_SUPPORT_TICKET_CREATED);
+
+            return $ticket;
+        });
 
         return redirect()->route('settings.tickets.show', $ticket)
             ->with('success', 'Support ticket created successfully.');
@@ -96,15 +105,25 @@ class TicketController extends Controller
             'content' => ['required', 'string'],
         ]);
 
-        $ticket->replies()->create([
-            'user_id' => $request->user()->id,
-            'content' => $validated['content'],
-        ]);
+        DB::transaction(function () use ($request, $ticket, $validated): void {
+            $ticket = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->firstOrFail();
+            abort_unless($ticket->user_id === $request->user()->id, 403);
 
-        // Automatically reopen the ticket if a user replies and it was resolved or closed
-        if (in_array($ticket->status, [TicketStatus::Resolved, TicketStatus::Closed], true)) {
-            $ticket->update(['status' => TicketStatus::Open]);
-        }
+            $ticket->replies()->create([
+                'user_id' => $request->user()->id,
+                'content' => $validated['content'],
+            ]);
+
+            $reopened = in_array($ticket->status, [TicketStatus::Resolved, TicketStatus::Closed], true);
+
+            if ($reopened) {
+                $ticket->update(['status' => TicketStatus::Open]);
+            }
+
+            $this->notifyAdmins($ticket, $reopened
+                ? AdminNotification::TYPE_SUPPORT_TICKET_REOPENED
+                : AdminNotification::TYPE_SUPPORT_CUSTOMER_REPLY);
+        });
 
         return back()->with('success', 'Reply submitted successfully.');
     }
@@ -134,10 +153,37 @@ class TicketController extends Controller
             abort(403);
         }
 
-        if (in_array($ticket->status, [TicketStatus::Resolved, TicketStatus::Closed], true)) {
-            $ticket->update(['status' => TicketStatus::Open]);
-        }
+        DB::transaction(function () use ($request, $ticket): void {
+            $ticket = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->firstOrFail();
+            abort_unless($ticket->user_id === $request->user()->id, 403);
+
+            if (in_array($ticket->status, [TicketStatus::Resolved, TicketStatus::Closed], true)) {
+                $ticket->update(['status' => TicketStatus::Open]);
+                $this->notifyAdmins($ticket, AdminNotification::TYPE_SUPPORT_TICKET_REOPENED);
+            }
+        });
 
         return back()->with('success', 'Ticket reopened successfully.');
+    }
+    private function notifyAdmins(Ticket $ticket, string $type): void
+    {
+        $title = match ($type) {
+            AdminNotification::TYPE_SUPPORT_TICKET_CREATED => 'New support ticket',
+            AdminNotification::TYPE_SUPPORT_TICKET_REOPENED => 'Support ticket reopened',
+            default => 'Customer replied to support ticket',
+        };
+
+        $severity = $type === AdminNotification::TYPE_SUPPORT_CUSTOMER_REPLY
+            && in_array($ticket->priority, [TicketPriority::Low, TicketPriority::Normal], true)
+                ? AdminNotification::SEVERITY_INFO
+                : AdminNotification::SEVERITY_WARNING;
+
+        app(AdminNotificationService::class)->create(
+            $type,
+            $severity,
+            $title,
+            'A customer support ticket has an update. Review it in the admin dashboard.',
+            ['ticket_id' => $ticket->id, 'priority' => $ticket->priority->value],
+        );
     }
 }
