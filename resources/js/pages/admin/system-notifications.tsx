@@ -84,6 +84,9 @@ const TYPE_LABELS: Record<string, string> = {
     chapa_payment_failed: 'Chapa Payment Failure',
     payment_review_opened: 'Payment Review Opened',
     freight_safety_report: 'Freight Safety Report',
+    support_ticket_created: 'New Support Ticket',
+    support_customer_reply: 'Customer Reply',
+    support_ticket_reopened: 'Support Ticket Reopened',
 };
 
 function formatTime(iso: string): string {
