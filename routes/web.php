@@ -478,7 +478,8 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
 });
 
 // Reference data search (public for location search, OSM autocomplete)
-Route::get('/locations/search', [LocationSearchController::class, '__invoke'])->name('locations.search');
+Route::get('/locations/search', [LocationSearchController::class, '__invoke'])
+    ->middleware('throttle:60,1,location-search')->name('locations.search');
 
 // Materialise a picked OSM result as a real locations row.
 //

@@ -64,7 +64,7 @@ it('returns local locations for a local match', function () {
     Location::factory()->create(['name' => 'Adwa', 'region_name' => 'Amhara', 'is_major_town' => true]);
     Http::fake();
 
-    $response = $this->getJson('/locations/search?q=Adwa');
+    $response = $this->getJson('/locations/search?q=Adwa&local_only=0');
 
     $response->assertOk();
 
@@ -77,7 +77,7 @@ it('does not call OpenStreetMap when there are enough local results', function (
 
     Http::fake();
 
-    $this->getJson('/locations/search?q=Adwa')->assertOk();
+    $this->getJson('/locations/search?q=Adwa&local_only=0')->assertOk();
 
     // A needless outbound call per keystroke is how a search box gets someone
     // rate-limited by Nominatim.
@@ -91,7 +91,7 @@ it('supplements with OpenStreetMap when the local table is thin', function () {
         'nominatim.openstreetmap.org/*' => Http::response([acceptableOsm()], 200),
     ]);
 
-    $response = $this->getJson('/locations/search?q=Adwa');
+    $response = $this->getJson('/locations/search?q=Adwa&local_only=0');
 
     $response->assertOk();
 
@@ -107,7 +107,7 @@ it('identifies itself to OpenStreetMap', function () {
     // difference between the feature working and silently returning nothing.
     Http::fake(['nominatim.openstreetmap.org/*' => Http::response([], 200)]);
 
-    $this->getJson('/locations/search?q=Adwa')->assertOk();
+    $this->getJson('/locations/search?q=Adwa&local_only=0')->assertOk();
 
     Http::assertSent(function ($request): bool {
         return str_contains((string) $request->header('User-Agent')[0], 'NumanFreight');
@@ -118,7 +118,7 @@ it('includes neighbouring countries so border towns are findable', function () {
     Location::factory()->create(['name' => 'Adwa', 'region_name' => 'Oromia']);
     Http::fake(['nominatim.openstreetmap.org/*' => Http::response([], 200)]);
 
-    $this->getJson('/locations/search?q=Djibouti')->assertOk();
+    $this->getJson('/locations/search?q=Djibouti&local_only=0')->assertOk();
 
     Http::assertSent(function ($request): bool {
         $codes = $request->data()['countrycodes'] ?? '';
@@ -136,7 +136,7 @@ it('drops results that are not places', function () {
         ], 200),
     ]);
 
-    $locations = collect($this->getJson('/locations/search?q=Adwa')->json('locations'));
+    $locations = collect($this->getJson('/locations/search?q=Adwa&local_only=0')->json('locations'));
 
     expect($locations)->toHaveCount(2) // the local row plus one real OSM result
         ->and($locations->pluck('type'))->not->toContain('atm');
@@ -150,11 +150,12 @@ it('drops low-importance results for a general search but keeps them for freight
     $minor = acceptableOsm(['osm_id' => 222, 'importance' => 0.05, 'type' => 'village', 'display_name' => 'Small Village, Ethiopia']);
 
     Http::fake(['nominatim.openstreetmap.org/*' => Http::response([$minor], 200)]);
-    $general = collect($this->getJson('/locations/search?q=Adwa')->json('locations'));
+    $general = collect($this->getJson('/locations/search?q=Adwa&local_only=0')->json('locations'));
     expect($general)->toHaveCount(1);
 
     Http::fake(['nominatim.openstreetmap.org/*' => Http::response([$minor], 200)]);
-    $freight = collect($this->getJson('/locations/search?q=Adwa&type=freight')->json('locations'));
+    $this->travel(3)->seconds();
+    $freight = collect($this->getJson('/locations/search?q=Adwa&type=freight&local_only=0')->json('locations'));
     expect($freight)->toHaveCount(2);
 });
 
@@ -175,7 +176,7 @@ it('deduplicates a local row against the same place from OpenStreetMap', functio
         ], 200),
     ]);
 
-    $locations = collect($this->getJson('/locations/search?q=Adwa')->json('locations'));
+    $locations = collect($this->getJson('/locations/search?q=Adwa&local_only=0')->json('locations'));
 
     // Same town from both sources, one row shown.
     expect($locations)->toHaveCount(1)
@@ -192,7 +193,7 @@ it('keeps two OpenStreetMap features that share a display name', function () {
         ], 200),
     ]);
 
-    $locations = collect($this->getJson('/locations/search?q=Adwa')->json('locations'));
+    $locations = collect($this->getJson('/locations/search?q=Adwa&local_only=0')->json('locations'));
 
     // Deliberately not deduplicated. Two features with the same display name are
     // two different places, and collapsing them would send a consignor to the
@@ -216,7 +217,7 @@ it('deduplicates the same OpenStreetMap feature returned twice', function () {
         ], 200),
     ]);
 
-    expect(collect($this->getJson('/locations/search?q=Adwa')->json('locations')))->toHaveCount(2);
+    expect(collect($this->getJson('/locations/search?q=Adwa&local_only=0')->json('locations')))->toHaveCount(2);
 });
 
 it('returns local rows only when asked', function () {
@@ -236,7 +237,7 @@ it('degrades to local results when OpenStreetMap is unreachable', function () {
     Location::factory()->create(['name' => 'Adwa', 'region_name' => 'Oromia']);
     Http::fake(['nominatim.openstreetmap.org/*' => Http::response(null, 503)]);
 
-    $this->getJson('/locations/search?q=Adwa')->assertOk()
+    $this->getJson('/locations/search?q=Adwa&local_only=0')->assertOk()
         ->assertJsonCount(1, 'locations');
 });
 
@@ -244,7 +245,7 @@ it('degrades to local results when OpenStreetMap times out', function () {
     Location::factory()->create(['name' => 'Adwa', 'region_name' => 'Oromia']);
     Http::fake(fn () => throw new ConnectionException('timeout'));
 
-    $this->getJson('/locations/search?q=Adwa')->assertOk()
+    $this->getJson('/locations/search?q=Adwa&local_only=0')->assertOk()
         ->assertJsonCount(1, 'locations');
 });
 
@@ -261,7 +262,7 @@ it('never logs the search term or a payload', function () {
     Location::factory()->create(['name' => 'Adwa', 'region_name' => 'Oromia']);
     Http::fake(['nominatim.openstreetmap.org/*' => Http::response([], 200)]);
 
-    $this->getJson('/locations/search?q=Adwa')->assertOk();
+    $this->getJson('/locations/search?q=Adwa&local_only=0')->assertOk();
 
     expect(implode("\n", $logged))->not->toContain('Adwa');
 });
@@ -323,4 +324,28 @@ it('ranks exact and prefix location names ahead of other directory matches', fun
     expect(collect($response->json('locations'))->pluck('id')->all())
         ->toBe([$exact->id, $prefix->id, $contains->id, $region->id]);
     Http::assertNothingSent();
+});
+
+it('defaults to local search without contacting the provider', function () {
+    Http::fake();
+    $this->getJson('/locations/search?q=Adwa')->assertOk();
+    Http::assertNothingSent();
+});
+
+it('caches successful external results and limits different outbound queries', function () {
+    Http::fake(['nominatim.openstreetmap.org/*' => Http::response([acceptableOsm()], 200)]);
+
+    $this->getJson('/locations/search?q=Adwa&local_only=0')->assertOk()->assertJsonCount(1, 'locations');
+    $this->getJson('/locations/search?q=Adwa&local_only=0')->assertOk()->assertJsonCount(1, 'locations');
+    $this->getJson('/locations/search?q=Other&local_only=0')->assertOk()->assertJsonCount(0, 'locations');
+    Http::assertSentCount(1);
+});
+
+it('does not cache provider failures', function () {
+    Http::fake(['nominatim.openstreetmap.org/*' => Http::sequence()->pushStatus(503)->push([acceptableOsm()])]);
+
+    $this->getJson('/locations/search?q=Adwa&local_only=0')->assertOk()->assertJsonCount(0, 'locations');
+    $this->travel(3)->seconds();
+    $this->getJson('/locations/search?q=Adwa&local_only=0')->assertOk()->assertJsonCount(1, 'locations');
+    Http::assertSentCount(2);
 });

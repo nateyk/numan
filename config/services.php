@@ -66,6 +66,10 @@ return [
         'redirect' => '/auth/google/callback',
     ],
 
+    'nominatim' => [
+        'url' => env('NOMINATIM_SEARCH_URL', 'https://nominatim.openstreetmap.org/search'),
+    ],
+
     'osrm' => [
         'url' => env('OSRM_URL', 'https://router.project-osrm.org'),
     ],
