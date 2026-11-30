@@ -80,6 +80,9 @@ const TYPE_LABELS: Record<string, string> = {
     new_signup: 'New Signup',
     freight_submitted: 'Freight Review',
     verification_requested: 'Profile Verification',
+    manual_payment_submitted: 'Manual Payment Review',
+    chapa_payment_failed: 'Chapa Payment Failure',
+    payment_review_opened: 'Payment Review Opened',
 };
 
 function formatTime(iso: string): string {
