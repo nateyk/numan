@@ -48,7 +48,18 @@ class AdminNotificationController extends Controller
             'warning' => AdminNotification::query()->where('severity', AdminNotification::SEVERITY_WARNING)->whereNull('read_at')->count(),
         ];
 
+        $account = $request->user()->telegramAccount()->first();
+
         return Inertia::render('admin/system-notifications', [
+            'telegram' => [
+                'available' => filled(config('services.telegram.token')) && filled(config('services.telegram.bot_username')) && filled(config('services.telegram.webhook_secret')),
+                'queue_configured' => config('queue.default') !== 'sync',
+                'connected' => $account !== null,
+                'username' => $account?->telegram_username,
+                'mode' => $account?->admin_alerts_mode,
+                'channel_enabled' => $request->user()->notificationChannelEnabled('telegram'),
+                'challenge_pending' => $request->session()->has('admin_telegram_challenge'),
+            ],
             'notifications' => $notifications,
             'filters' => [
                 'type' => $type,
@@ -62,6 +73,8 @@ class AdminNotificationController extends Controller
                 AdminNotification::TYPE_SUBSCRIPTION_PAST_DUE,
                 AdminNotification::TYPE_SYSTEM_ERROR,
                 AdminNotification::TYPE_NEW_SIGNUP,
+                AdminNotification::TYPE_FREIGHT_SUBMITTED,
+                AdminNotification::TYPE_VERIFICATION_REQUESTED,
             ],
             'severities' => [
                 AdminNotification::SEVERITY_INFO,

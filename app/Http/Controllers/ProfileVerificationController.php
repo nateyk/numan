@@ -5,9 +5,12 @@ namespace App\Http\Controllers;
 use App\Enums\AccountType;
 use App\Enums\VerificationStatus;
 use App\Http\Requests\RequestProfileVerificationRequest;
+use App\Models\AdminNotification;
 use App\Models\Profile;
+use App\Services\AdminNotificationService;
 use App\Services\SavePublicProfile;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -25,21 +28,32 @@ class ProfileVerificationController extends Controller
         $profile = $this->profiles->save($user, []);
         Gate::authorize('update', $profile);
 
-        $this->ensureIdentityIsComplete($profile);
+        DB::transaction(function () use ($profile): void {
+            $profile = Profile::query()->whereKey($profile->id)->lockForUpdate()->firstOrFail();
+            $this->ensureIdentityIsComplete($profile);
 
-        if (in_array($profile->verification_status, [
-            VerificationStatus::Pending->value,
-            VerificationStatus::Verified->value,
-        ], true)) {
-            abort(422, 'Your verification is already under review or approved.');
-        }
+            if (in_array($profile->verification_status, [
+                VerificationStatus::Pending->value,
+                VerificationStatus::Verified->value,
+            ], true)) {
+                abort(422, 'Your verification is already under review or approved.');
+            }
 
-        $profile->forceFill([
-            'verification_status' => VerificationStatus::Pending->value,
-            'verification_requested_at' => now(),
-            'verification_reviewed_at' => null,
-            'verification_note' => null,
-        ])->save();
+            $profile->forceFill([
+                'verification_status' => VerificationStatus::Pending->value,
+                'verification_requested_at' => now(),
+                'verification_reviewed_at' => null,
+                'verification_note' => null,
+            ])->save();
+
+            app(AdminNotificationService::class)->create(
+                AdminNotification::TYPE_VERIFICATION_REQUESTED,
+                AdminNotification::SEVERITY_WARNING,
+                'Profile verification requested',
+                'A profile is waiting for verification.',
+                ['profile_slug' => $profile->slug],
+            );
+        });
 
         return back()->with('success', 'Verification requested.');
     }

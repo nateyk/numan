@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\AdminLocationController;
 use App\Http\Controllers\Admin\AdminNotificationController;
 use App\Http\Controllers\Admin\AdminProfileController;
 use App\Http\Controllers\Admin\AdminSearchController;
+use App\Http\Controllers\Admin\AdminTelegramAlertsController;
 use App\Http\Controllers\Admin\AdminTruckTypeController;
 use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\AuditLogController;
@@ -695,6 +696,10 @@ Route::middleware(['auth', 'superadmin'])->prefix('admin')->name('admin.')->grou
         Route::delete('/permission-presets/{permissionPreset}', [PermissionPresetController::class, 'destroy'])->name('permission-presets.destroy');
 
         // System Notifications
+        Route::post('/system-notifications/telegram/challenge', [AdminTelegramAlertsController::class, 'challenge'])->middleware('throttle:3,1')->name('system-notifications.telegram.challenge');
+        Route::post('/system-notifications/telegram/confirm', [AdminTelegramAlertsController::class, 'confirm'])->middleware('throttle:5,1')->name('system-notifications.telegram.confirm');
+        Route::delete('/system-notifications/telegram', [AdminTelegramAlertsController::class, 'disable'])->name('system-notifications.telegram.disable');
+        Route::post('/system-notifications/telegram/test', [AdminTelegramAlertsController::class, 'test'])->middleware('throttle:3,1')->name('system-notifications.telegram.test');
         Route::get('/system-notifications', [AdminNotificationController::class, 'index'])->name('system-notifications.index');
         Route::patch('/system-notifications/{adminNotification}/read', [AdminNotificationController::class, 'markAsRead'])->name('system-notifications.read');
         Route::patch('/system-notifications/read-all', [AdminNotificationController::class, 'markAllAsRead'])->name('system-notifications.read-all');
