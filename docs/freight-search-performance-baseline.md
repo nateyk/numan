@@ -89,3 +89,12 @@ an explicit action in the shared picker where external results are supported;
 discovery filters remain local-only. Provider-wide throttling and caching,
 alias coverage, and the server-side external-provider policy are follow-up
 work within Phase 2, not claimed complete by this change.
+
+## Phase 2B — external lookup guardrails
+
+The server defaults to local-only search. Explicit external lookup uses a configurable
+NOMINATIM_SEARCH_URL, a shared atomic cache admission gate (two seconds), and a
+24-hour successful-response cache. Provider failures are not cached. An empty URL
+disables external search. Production must use a shared atomic cache across all workers;
+public Nominatim usage also requires attribution, a valid contact identity and policy
+review before activation. Local directory caching and aliases remain follow-up work.

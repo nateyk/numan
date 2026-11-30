@@ -6,6 +6,7 @@ use App\Models\Location;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -27,8 +28,6 @@ class LocationSearchController extends Controller
      * client sends Guzzle's default, which is refused with a 403.
      */
     private const NOMINATIM_USER_AGENT = 'NumanFreight/1.0 (freight platform; contact ops@numanfreight.com)';
-
-    private const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
 
     /**
      * OSM feature types that are never a useful freight origin or destination.
@@ -90,9 +89,9 @@ class LocationSearchController extends Controller
         $term = trim((string) $request->query('q', ''));
         $type = (string) $request->query('type', 'all');
         $country = (string) $request->query('country', 'ET');
-        $localOnly = $request->boolean('local_only');
+        $localOnly = $request->boolean('local_only', true);
 
-        if ($term === '') {
+        if (mb_strlen($term) < 2) {
             return response()->json(['locations' => []]);
         }
 
@@ -103,7 +102,7 @@ class LocationSearchController extends Controller
         }
 
         return response()->json([
-            'locations' => $this->merge($local, $this->searchOpenStreetMap($term, $type, $country)),
+            'locations' => $this->merge($local, $this->cachedExternalSearch($term, $type, $country)),
         ]);
     }
 
@@ -202,12 +201,52 @@ class LocationSearchController extends Controller
     /**
      * @return Collection<int, array<string, mixed>>
      */
-    private function searchOpenStreetMap(string $term, string $type, string $country): Collection
+    private function cachedExternalSearch(string $term, string $type, string $country): Collection
+    {
+        $url = (string) config('services.nominatim.url');
+
+        if ($url === '') {
+            return collect();
+        }
+
+        $key = 'location:external:v1:'.hash('sha256', json_encode([$url, $term, $type, strtolower($country)], JSON_THROW_ON_ERROR));
+
+        try {
+            $cached = Cache::get($key);
+
+            if (is_array($cached)) {
+                return collect($cached);
+            }
+
+            // Atomic shared-cache admission: at most one outbound start per second.
+            if (! Cache::add('location:external:admission:v1', true, 2)) {
+                return collect();
+            }
+
+            $results = $this->searchOpenStreetMap($term, $type, $country);
+
+            if ($results === null) {
+                return collect();
+            }
+
+            Cache::put($key, $results->all(), now()->addDay());
+
+            return $results;
+        } catch (\Throwable) {
+            // Fail closed when the shared cache is unavailable.
+            return collect();
+        }
+    }
+
+    /**
+     * @return Collection<int, array<string, mixed>>|null
+     */
+    private function searchOpenStreetMap(string $term, string $type, string $country): ?Collection
     {
         try {
             $response = Http::timeout(5)
                 ->withHeaders(['User-Agent' => self::NOMINATIM_USER_AGENT])
-                ->get(self::NOMINATIM_URL, [
+                ->get((string) config('services.nominatim.url'), [
                     'q' => $term,
                     'format' => 'json',
                     'limit' => 20,
@@ -224,13 +263,13 @@ class LocationSearchController extends Controller
                 ]);
 
             if (! $response->ok()) {
-                return collect();
+                return null;
             }
 
             $results = $response->json();
 
             if (! is_array($results)) {
-                return collect();
+                return null;
             }
 
             return collect($results)
@@ -239,11 +278,9 @@ class LocationSearchController extends Controller
                 ->filter()
                 ->unique(fn (array $item): string => $this->dedupeKey($item))
                 ->values();
-        } catch (\Throwable $e) {
-            // A search box must degrade to "no extra results", never to a 500.
-            report($e);
-
-            return collect();
+        } catch (\Throwable) {
+            // Do not report provider exceptions containing the user's query URL.
+            return null;
         }
     }
 
