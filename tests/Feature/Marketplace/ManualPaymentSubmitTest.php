@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AdminNotification;
 use App\Models\MarketplacePaymentReceipt;
 use App\Models\MarketplacePaymentTransaction;
 use App\Models\MarketplacePlan;
@@ -337,6 +338,10 @@ it('collapses a duplicate reference however it was typed', function () {
         ->assertSessionHasErrors('manual_payment');
 
     expect(MarketplacePaymentTransaction::count())->toBe(1);
+
+    $alert = AdminNotification::where('type', AdminNotification::TYPE_MANUAL_PAYMENT_SUBMITTED)->sole();
+    expect($alert->severity)->toBe(AdminNotification::SEVERITY_WARNING)
+        ->and($alert->metadata)->toBe(['transaction_id' => MarketplacePaymentTransaction::firstOrFail()->id]);
 });
 
 it('refuses a second open request from the same workspace', function () {
