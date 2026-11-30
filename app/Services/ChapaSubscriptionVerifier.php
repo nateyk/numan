@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AdminNotification;
 use App\Models\MarketplacePaymentTransaction;
 use Illuminate\Support\Facades\DB;
 
@@ -68,10 +69,22 @@ class ChapaSubscriptionVerifier
                     return $current->receipt()->exists() ? 'verified' : 'mismatch';
                 }
 
+                $newFailure = $current->status !== 'failed';
+
                 $current->update([
                     'status' => 'failed',
                     'provider_response' => $verified,
                 ]);
+
+                if ($newFailure) {
+                    app(AdminNotificationService::class)->create(
+                        AdminNotification::TYPE_CHAPA_PAYMENT_FAILED,
+                        $current->mode === 'live' ? AdminNotification::SEVERITY_WARNING : AdminNotification::SEVERITY_INFO,
+                        'Chapa confirmed payment failure',
+                        'Provider verification confirmed a terminal unsuccessful payment.',
+                        ['transaction_id' => $current->id, 'mode' => $current->mode],
+                    );
+                }
 
                 return 'failed';
             });
