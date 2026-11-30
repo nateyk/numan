@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import AdminLayout from '@/layouts/admin-layout';
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { formatDistanceToNow } from 'date-fns';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -28,6 +28,7 @@ interface TicketReply {
 interface TicketData {
     id: number;
     subject: string;
+    freight_report_ulid?: string | null;
     status: 'open' | 'in_progress' | 'resolved' | 'closed';
     priority: 'low' | 'normal' | 'high' | 'urgent';
     created_at: string;
@@ -133,6 +134,16 @@ export default function AdminTicketShow({ ticket }: ShowProps) {
                             </div>
                         </div>
                     </div>
+
+                    {ticket.freight_report_ulid && (
+                        <Button asChild variant="outline" size="sm">
+                            <Link
+                                href={`/admin/freight/${ticket.freight_report_ulid}`}
+                            >
+                                Review reported listing
+                            </Link>
+                        </Button>
+                    )}
 
                     {/* Admin Controls */}
                     <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-4 sm:flex-row sm:items-center">
