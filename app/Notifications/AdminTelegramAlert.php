@@ -24,6 +24,9 @@ class AdminTelegramAlert extends Notification
             AdminNotification::TYPE_CHAPA_PAYMENT_FAILED => 'Chapa confirmed payment failure',
             AdminNotification::TYPE_PAYMENT_REVIEW_OPENED => 'Payment review opened',
             AdminNotification::TYPE_FREIGHT_SAFETY_REPORT => 'Freight safety report received',
+            AdminNotification::TYPE_SUPPORT_TICKET_CREATED => 'New support ticket',
+            AdminNotification::TYPE_SUPPORT_CUSTOMER_REPLY => 'Customer replied to support ticket',
+            AdminNotification::TYPE_SUPPORT_TICKET_REOPENED => 'Support ticket reopened',
             AdminNotification::TYPE_WEBHOOK_FAILURE => 'Webhook delivery failed',
             AdminNotification::TYPE_SUBSCRIPTION_CANCELED => 'Subscription canceled',
             AdminNotification::TYPE_SUBSCRIPTION_PAST_DUE => 'Subscription past due',
@@ -41,6 +44,11 @@ class AdminTelegramAlert extends Notification
         if (in_array($this->alert->type, [AdminNotification::TYPE_CHAPA_PAYMENT_FAILED, AdminNotification::TYPE_PAYMENT_REVIEW_OPENED], true)
             && ($this->alert->metadata['mode'] ?? null) === 'test') {
             $title = '[TEST] '.$title;
+        }
+
+        if (in_array($this->alert->type, [AdminNotification::TYPE_SUPPORT_TICKET_CREATED, AdminNotification::TYPE_SUPPORT_CUSTOMER_REPLY, AdminNotification::TYPE_SUPPORT_TICKET_REOPENED], true)
+            && ($this->alert->metadata['priority'] ?? null) === 'urgent') {
+            $title = 'Urgent: '.$title;
         }
 
         return TelegramMessage::create()
@@ -74,7 +82,7 @@ class AdminTelegramAlert extends Notification
 
         $ticket = $this->alert->metadata['ticket_id'] ?? null;
 
-        if ($this->alert->type === AdminNotification::TYPE_FREIGHT_SAFETY_REPORT
+        if (in_array($this->alert->type, [AdminNotification::TYPE_FREIGHT_SAFETY_REPORT, AdminNotification::TYPE_SUPPORT_TICKET_CREATED, AdminNotification::TYPE_SUPPORT_CUSTOMER_REPLY, AdminNotification::TYPE_SUPPORT_TICKET_REOPENED], true)
             && is_int($ticket) && $ticket > 0) {
             return route('admin.tickets.show', ['ticket' => $ticket]);
         }
