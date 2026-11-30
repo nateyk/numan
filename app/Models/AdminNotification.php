@@ -31,6 +31,8 @@ class AdminNotification extends Model
 
     public const TYPE_PAYMENT_REVIEW_OPENED = 'payment_review_opened';
 
+    public const TYPE_FREIGHT_SAFETY_REPORT = 'freight_safety_report';
+
     public const SEVERITY_INFO = 'info';
 
     public const SEVERITY_WARNING = 'warning';

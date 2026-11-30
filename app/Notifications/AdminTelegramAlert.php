@@ -23,6 +23,7 @@ class AdminTelegramAlert extends Notification
             AdminNotification::TYPE_MANUAL_PAYMENT_SUBMITTED => 'Manual payment awaiting confirmation',
             AdminNotification::TYPE_CHAPA_PAYMENT_FAILED => 'Chapa confirmed payment failure',
             AdminNotification::TYPE_PAYMENT_REVIEW_OPENED => 'Payment review opened',
+            AdminNotification::TYPE_FREIGHT_SAFETY_REPORT => 'Freight safety report received',
             AdminNotification::TYPE_WEBHOOK_FAILURE => 'Webhook delivery failed',
             AdminNotification::TYPE_SUBSCRIPTION_CANCELED => 'Subscription canceled',
             AdminNotification::TYPE_SUBSCRIPTION_PAST_DUE => 'Subscription past due',
@@ -69,6 +70,13 @@ class AdminTelegramAlert extends Notification
 
         if (in_array($this->alert->type, [AdminNotification::TYPE_CHAPA_PAYMENT_FAILED, AdminNotification::TYPE_PAYMENT_REVIEW_OPENED], true)) {
             return route('admin.marketplace-payments.index');
+        }
+
+        $ticket = $this->alert->metadata['ticket_id'] ?? null;
+
+        if ($this->alert->type === AdminNotification::TYPE_FREIGHT_SAFETY_REPORT
+            && is_int($ticket) && $ticket > 0) {
+            return route('admin.tickets.show', ['ticket' => $ticket]);
         }
 
         return route('admin.system-notifications.index');

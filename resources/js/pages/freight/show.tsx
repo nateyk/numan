@@ -10,6 +10,7 @@ import {
 import FreightDetailsCard, {
     type FreightDetailsPost,
 } from '@/components/freight/freight-details-card';
+import FreightReportDialog from '@/components/freight/freight-report-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -346,6 +347,15 @@ export default function FreightShow({
                                             </Link>
                                         </Button>
                                     )}
+
+                                    {!isOwnPost &&
+                                        !isHiddenListing &&
+                                        post.status === 'active' &&
+                                        auth?.user && (
+                                            <FreightReportDialog
+                                                ulid={post.ulid}
+                                            />
+                                        )}
 
                                     {!isOwnPost && interestsEnabled && (
                                         <>

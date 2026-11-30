@@ -60,6 +60,7 @@ use App\Http\Controllers\Freight\FreightInterestController;
 use App\Http\Controllers\Freight\FreightInterestStatusController;
 use App\Http\Controllers\Freight\FreightPostController;
 use App\Http\Controllers\Freight\FreightPostLifecycleController;
+use App\Http\Controllers\Freight\FreightReportController;
 use App\Http\Controllers\Freight\FreightReviewController;
 use App\Http\Controllers\Freight\FreightRouteController;
 use App\Http\Controllers\Freight\FreightScheduleController;
@@ -171,6 +172,7 @@ Route::get('/', function () {
 Route::middleware(['auth', PreventFreightPageCaching::class])->group(function () {
     Route::get('/freight', [PublicFreightDiscoveryController::class, 'index'])->name('freight.discovery');
     Route::get('/freight/{ulid}', [PublicFreightDiscoveryController::class, 'show'])->name('freight.public.show');
+    Route::post('/freight/{ulid}/report', [FreightReportController::class, 'store'])->middleware('throttle:5,1')->name('freight.report');
     Route::get('/discover', [PublicFreightDiscoveryController::class, 'index'])->name('discover');
 });
 
