@@ -33,6 +33,12 @@ class AdminNotification extends Model
 
     public const TYPE_FREIGHT_SAFETY_REPORT = 'freight_safety_report';
 
+    public const TYPE_SUPPORT_TICKET_CREATED = 'support_ticket_created';
+
+    public const TYPE_SUPPORT_CUSTOMER_REPLY = 'support_customer_reply';
+
+    public const TYPE_SUPPORT_TICKET_REOPENED = 'support_ticket_reopened';
+
     public const SEVERITY_INFO = 'info';
 
     public const SEVERITY_WARNING = 'warning';
