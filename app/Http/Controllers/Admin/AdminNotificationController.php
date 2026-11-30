@@ -75,6 +75,9 @@ class AdminNotificationController extends Controller
                 AdminNotification::TYPE_NEW_SIGNUP,
                 AdminNotification::TYPE_FREIGHT_SUBMITTED,
                 AdminNotification::TYPE_VERIFICATION_REQUESTED,
+                AdminNotification::TYPE_MANUAL_PAYMENT_SUBMITTED,
+                AdminNotification::TYPE_CHAPA_PAYMENT_FAILED,
+                AdminNotification::TYPE_PAYMENT_REVIEW_OPENED,
             ],
             'severities' => [
                 AdminNotification::SEVERITY_INFO,

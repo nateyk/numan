@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AdminNotification;
 use App\Models\ChapaWebhookDelivery;
 use App\Models\ChapaWebhookEvent;
 use App\Models\MarketplacePaymentReceipt;
@@ -80,6 +81,14 @@ it('is idempotent when an admin retries opening a review', function () {
 
     expect(MarketplacePaymentReview::count())->toBe(1);
     expect(MarketplacePaymentReview::first()->events()->count())->toBe(1);
+
+    $alert = AdminNotification::where('type', AdminNotification::TYPE_PAYMENT_REVIEW_OPENED)->sole();
+    expect($alert->severity)->toBe(AdminNotification::SEVERITY_WARNING)
+        ->and($alert->metadata)->toBe([
+            'transaction_id' => $transaction->id,
+            'review_id' => MarketplacePaymentReview::firstOrFail()->id,
+            'mode' => 'test',
+        ]);
 });
 
 it('does not create review cases for manual transfers', function () {

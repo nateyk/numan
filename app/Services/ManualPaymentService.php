@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AdminNotification;
 use App\Models\MarketplacePaymentTransaction;
 use App\Models\MarketplacePlan;
 use App\Models\User;
@@ -238,6 +239,14 @@ class ManualPaymentService
                     // makes this atomic: two concurrent submits cannot both win.
                     'open_manual_workspace_id' => $workspace->id,
                 ]);
+
+                app(AdminNotificationService::class)->create(
+                    AdminNotification::TYPE_MANUAL_PAYMENT_SUBMITTED,
+                    AdminNotification::SEVERITY_WARNING,
+                    'Manual payment awaiting confirmation',
+                    'A submitted manual payment requires administrator review.',
+                    ['transaction_id' => $transaction->id],
+                );
 
                 return $transaction;
             });

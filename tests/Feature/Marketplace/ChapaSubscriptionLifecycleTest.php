@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AdminNotification;
 use App\Models\MarketplacePaymentReceipt;
 use App\Models\MarketplacePaymentTransaction;
 use App\Models\MarketplacePlan;
@@ -331,6 +332,36 @@ it('allows a new checkout only after Chapa confirms a terminal failed payment', 
     expect(MarketplacePaymentTransaction::where('workspace_id', $workspace->id)->count())->toBe(2);
 });
 
+it('creates one safe alert for repeated provider-confirmed payment failures', function (string $mode, string $severity) {
+    [$user, $workspace, $transaction] = subscriptionChapaAttempt('NF-admin-payment-alert');
+    $transaction->update(['mode' => $mode]);
+
+    Http::fake([
+        'api.chapa.co/v1/transaction/verify/*' => Http::response([
+            'status' => 'success',
+            'data' => [
+                'status' => 'failed',
+                'tx_ref' => $transaction->tx_ref,
+                'mode' => $mode,
+                'email' => 'private@example.test',
+            ],
+        ], 200),
+    ]);
+
+    $verifier = app(ChapaSubscriptionVerifier::class);
+    expect($verifier->verify($transaction))->toBe('failed')
+        ->and($verifier->verify($transaction->fresh()))->toBe('failed');
+
+    $alert = AdminNotification::where('type', AdminNotification::TYPE_CHAPA_PAYMENT_FAILED)->sole();
+    expect($alert->severity)->toBe($severity)
+        ->and($alert->metadata)->toBe(['transaction_id' => $transaction->id, 'mode' => $mode])
+        ->and(MarketplacePaymentReceipt::where('transaction_id', $transaction->id)->exists())->toBeFalse()
+        ->and(MarketplaceSubscription::where('workspace_id', $workspace->id)->exists())->toBeFalse();
+})->with([
+    'test mode' => ['test', AdminNotification::SEVERITY_INFO],
+    'live mode' => ['live', AdminNotification::SEVERITY_WARNING],
+]);
+
 it('does not release a checkout when the verify API itself fails without transaction status', function () {
     [$user, $workspace, $transaction] = subscriptionChapaAttempt('NF-provider-api-failure');
 
@@ -354,7 +385,8 @@ it('does not release a checkout when the verify API itself fails without transac
         ->assertJsonPath('tx_ref', $transaction->tx_ref);
 
     expect($transaction->fresh()->status)->toBe('initialized')
-        ->and(MarketplaceSubscription::where('workspace_id', $workspace->id)->exists())->toBeFalse();
+        ->and(MarketplaceSubscription::where('workspace_id', $workspace->id)->exists())->toBeFalse()
+        ->and(AdminNotification::where('type', AdminNotification::TYPE_CHAPA_PAYMENT_FAILED)->exists())->toBeFalse();
 });
 
 it('does not accept a terminal failure claimed for a different Chapa environment', function () {

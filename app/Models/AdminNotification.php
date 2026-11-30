@@ -25,6 +25,12 @@ class AdminNotification extends Model
 
     public const TYPE_VERIFICATION_REQUESTED = 'verification_requested';
 
+    public const TYPE_MANUAL_PAYMENT_SUBMITTED = 'manual_payment_submitted';
+
+    public const TYPE_CHAPA_PAYMENT_FAILED = 'chapa_payment_failed';
+
+    public const TYPE_PAYMENT_REVIEW_OPENED = 'payment_review_opened';
+
     public const SEVERITY_INFO = 'info';
 
     public const SEVERITY_WARNING = 'warning';
