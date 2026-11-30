@@ -20,6 +20,9 @@ class AdminTelegramAlert extends Notification
         $title = match ($this->alert->type) {
             AdminNotification::TYPE_FREIGHT_SUBMITTED => 'Freight review requested',
             AdminNotification::TYPE_VERIFICATION_REQUESTED => 'Profile verification requested',
+            AdminNotification::TYPE_MANUAL_PAYMENT_SUBMITTED => 'Manual payment awaiting confirmation',
+            AdminNotification::TYPE_CHAPA_PAYMENT_FAILED => 'Chapa confirmed payment failure',
+            AdminNotification::TYPE_PAYMENT_REVIEW_OPENED => 'Payment review opened',
             AdminNotification::TYPE_WEBHOOK_FAILURE => 'Webhook delivery failed',
             AdminNotification::TYPE_SUBSCRIPTION_CANCELED => 'Subscription canceled',
             AdminNotification::TYPE_SUBSCRIPTION_PAST_DUE => 'Subscription past due',
@@ -33,6 +36,11 @@ class AdminTelegramAlert extends Notification
             AdminNotification::SEVERITY_WARNING => 'ACTION / WARNING',
             default => 'INFO',
         };
+
+        if (in_array($this->alert->type, [AdminNotification::TYPE_CHAPA_PAYMENT_FAILED, AdminNotification::TYPE_PAYMENT_REVIEW_OPENED], true)
+            && ($this->alert->metadata['mode'] ?? null) === 'test') {
+            $title = '[TEST] '.$title;
+        }
 
         return TelegramMessage::create()
             ->normal()
@@ -53,6 +61,14 @@ class AdminTelegramAlert extends Notification
         if ($this->alert->type === AdminNotification::TYPE_VERIFICATION_REQUESTED
             && is_string($profile) && preg_match('/^[a-zA-Z0-9_-]{1,255}$/D', $profile) === 1) {
             return url('/admin/profiles/'.rawurlencode($profile));
+        }
+
+        if ($this->alert->type === AdminNotification::TYPE_MANUAL_PAYMENT_SUBMITTED) {
+            return route('admin.marketplace.manual.index');
+        }
+
+        if (in_array($this->alert->type, [AdminNotification::TYPE_CHAPA_PAYMENT_FAILED, AdminNotification::TYPE_PAYMENT_REVIEW_OPENED], true)) {
+            return route('admin.marketplace-payments.index');
         }
 
         return route('admin.system-notifications.index');
