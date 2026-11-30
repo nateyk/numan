@@ -1,4 +1,6 @@
-import AdminTelegramAlertSettings, { type AdminTelegramSettings } from '@/components/admin/admin-telegram-alert-settings';
+import AdminTelegramAlertSettings, {
+    type AdminTelegramSettings,
+} from '@/components/admin/admin-telegram-alert-settings';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import AdminLayout from '@/layouts/admin-layout';
