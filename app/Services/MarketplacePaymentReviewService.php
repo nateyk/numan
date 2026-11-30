@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AdminNotification;
 use App\Models\MarketplacePaymentReview;
 use App\Models\MarketplacePaymentTransaction;
 use App\Models\User;
@@ -46,6 +47,14 @@ class MarketplacePaymentReviewService
                 'to_status' => 'open',
                 'created_at' => now(),
             ]);
+
+            app(AdminNotificationService::class)->create(
+                AdminNotification::TYPE_PAYMENT_REVIEW_OPENED,
+                AdminNotification::SEVERITY_WARNING,
+                'Payment review opened',
+                'A payment review case requires administrator attention.',
+                ['transaction_id' => $locked->id, 'review_id' => $review->id, 'mode' => $locked->mode],
+            );
 
             return $review;
         });
