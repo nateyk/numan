@@ -56,6 +56,7 @@ class PublicFreightDiscoveryController extends Controller
                 'id', 'ulid', 'user_id', 'status', 'item_name',
                 'actual_weight', 'weight_unit', 'tariff_amount', 'tariff_currency',
                 'truck_count', 'pickup_date', 'pickup_time', 'pickup_date_flexibility_days',
+                'published_at', 'created_at',
                 'origin_location_id', 'destination_location_id', 'cargo_type_id',
                 'required_truck_type_id',
             ])

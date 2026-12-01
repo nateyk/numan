@@ -29,6 +29,8 @@ class FreightDiscoveryResource extends JsonResource
             'pickup_date' => $this->pickup_date?->toDateString(),
             'pickup_time' => $this->pickup_time,
             'expires_on' => $this->pickupWindowEndsAt()?->toDateString(),
+            'published_at' => $this->published_at?->toIso8601String(),
+            'created_at' => $this->created_at?->toIso8601String(),
             'is_own_post' => $request->user() !== null
                 && (int) $this->user_id === (int) $request->user()->id,
             'origin' => $this->whenLoaded('originLocation', fn () => [
