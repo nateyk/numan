@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Freight;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\FreightDiscoveryResource;
 use App\Http\Resources\FreightPostResource;
 use App\Http\Resources\PostOwnerSummary;
 use App\Models\FreightInterest;
@@ -13,7 +14,6 @@ use App\Services\ContactRevealService;
 use App\Services\MarketplaceEntitlementService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -52,7 +52,20 @@ class PublicFreightDiscoveryController extends Controller
         }
 
         $query = FreightPost::query()
-            ->with(['user.profile', 'originLocation', 'destinationLocation', 'cargoType', 'truckType', 'routeSnapshot'])
+            ->select([
+                'id', 'ulid', 'user_id', 'status', 'item_name',
+                'actual_weight', 'weight_unit', 'tariff_amount', 'tariff_currency',
+                'truck_count', 'pickup_date', 'pickup_time', 'pickup_date_flexibility_days',
+                'origin_location_id', 'destination_location_id', 'cargo_type_id',
+                'required_truck_type_id',
+            ])
+            ->with([
+                'originLocation:id,name,region_name',
+                'destinationLocation:id,name,region_name',
+                'cargoType:id,name',
+                'truckType:id,name',
+                'routeSnapshot:id,freight_post_id,distance_meters,duration_seconds',
+            ])
             ->active()
             ->withinPickupWindow()
             ->visible()
@@ -125,7 +138,9 @@ class PublicFreightDiscoveryController extends Controller
             default => $query->orderByDesc('published_at')->orderByDesc('created_at'),
         };
 
-        $posts = $query->paginate(12)->withQueryString();
+        // A unique tie-breaker prevents identical timestamps or distances
+        // from moving rows between pages.
+        $posts = $query->orderByDesc('freight_posts.id')->paginate(12)->withQueryString();
 
         // For current user, map freight_post_id => interest {id, status} to show on cards
         $userInterestMap = [];
@@ -162,14 +177,7 @@ class PublicFreightDiscoveryController extends Controller
             // page's guard into an empty default and renders an empty
             // marketplace with live posts sitting in the database.
             'freight' => [
-                // The list draws distances, never the polyline: geometry is
-                // tens of kilobytes per route and stays on the surfaces that
-                // actually render a map.
-                'data' => array_map(function (array $row) {
-                    Arr::forget($row, 'route_snapshot.geometry');
-
-                    return $row;
-                }, FreightPostResource::collection($posts->getCollection())->resolve()),
+                'data' => FreightDiscoveryResource::collection($posts->getCollection())->resolve($request),
                 'links' => $posts->linkCollection()->toArray(),
                 'total' => $posts->total(),
                 'from' => $posts->firstItem(),
