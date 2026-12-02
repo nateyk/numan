@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\LocationDirectoryCache;
 use Database\Factories\LocationFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -30,6 +31,16 @@ class Location extends Model
         'osm_id',
         'source',
     ];
+
+    protected static function booted(): void
+    {
+        $invalidate = static function (Location $location): void {
+            $location->getConnection()->afterCommit(LocationDirectoryCache::invalidate(...));
+        };
+
+        static::saved($invalidate);
+        static::deleted($invalidate);
+    }
 
     protected function casts(): array
     {

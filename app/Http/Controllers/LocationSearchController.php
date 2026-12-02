@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Location;
+use App\Services\LocationDirectoryCache;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -95,7 +97,7 @@ class LocationSearchController extends Controller
             return response()->json(['locations' => []]);
         }
 
-        $local = $this->searchLocal($term, $type);
+        $local = LocationDirectoryCache::remember($term, $type, fn (): Collection => $this->searchLocal($term, $type));
 
         if ($local->count() >= 10 || $localOnly) {
             return response()->json(['locations' => $local->take(15)->values()]);
@@ -114,12 +116,24 @@ class LocationSearchController extends Controller
         $name = mb_strtolower($term);
         $literal = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $name);
 
+        [$alias, $region] = $this->localAlias($name);
+
         $query = Location::query()
             ->active()
-            ->search($term)
-            ->orderByRaw("CASE WHEN LOWER(name) = ? THEN 0 WHEN LOWER(name) LIKE ? ESCAPE '!' THEN 1 WHEN LOWER(name) LIKE ? ESCAPE '!' THEN 2 ELSE 3 END", [
+            ->where(function (Builder $query) use ($term, $alias, $region): void {
+                $query->search($term);
+
+                if ($alias !== '') {
+                    $query->orWhere(fn (Builder $alternative): Builder => $alternative
+                        ->whereRaw('LOWER(name) = ?', [$alias])
+                        ->whereRaw('LOWER(region_name) = ?', [$region]));
+                }
+            })
+            ->orderByRaw("CASE WHEN LOWER(name) = ? THEN 0 WHEN LOWER(name) LIKE ? ESCAPE '!' THEN 1 WHEN LOWER(name) = ? AND LOWER(region_name) = ? THEN 2 WHEN LOWER(name) LIKE ? ESCAPE '!' THEN 3 ELSE 4 END", [
                 $name,
                 $literal.'%',
+                $alias,
+                $region,
                 '%'.$literal.'%',
             ])
             ->orderByDesc('is_major_town')
@@ -148,6 +162,33 @@ class LocationSearchController extends Controller
             'population' => $location->population,
             'wereda' => $location->wereda,
         ])->values();
+    }
+
+    /**
+     * Match common alternate spellings to an existing row, never a new ID.
+     * Restrict alternatives to their region and require a three-letter prefix.
+     *
+     * @return array{string, string}
+     */
+    private function localAlias(string $name): array
+    {
+        if (mb_strlen($name) < 3) {
+            return ['', ''];
+        }
+
+        return match (true) {
+            str_starts_with('nazret', $name) => ['adama', 'oromia'],
+            str_starts_with('adama', $name) => ['nazret', 'oromia'],
+            str_starts_with('awassa', $name) => ['hawassa', 'sidama'],
+            str_starts_with('hawassa', $name) => ['awassa', 'sidama'],
+            str_starts_with('mekele', $name) => ['mekelle', 'tigray'],
+            str_starts_with('mekelle', $name) => ['mekele', 'tigray'],
+            str_starts_with('gonder', $name) => ['gondar', 'amhara'],
+            str_starts_with('gondar', $name) => ['gonder', 'amhara'],
+            str_starts_with('aksum', $name) => ['axum', 'tigray'],
+            str_starts_with('axum', $name) => ['aksum', 'tigray'],
+            default => ['', ''],
+        };
     }
 
     /**
