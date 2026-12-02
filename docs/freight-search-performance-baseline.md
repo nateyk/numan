@@ -98,3 +98,7 @@ NOMINATIM_SEARCH_URL, a shared atomic cache admission gate (two seconds), and a
 disables external search. Production must use a shared atomic cache across all workers;
 public Nominatim usage also requires attribution, a valid contact identity and policy
 review before activation. Local directory caching and aliases remain follow-up work.
+
+## Phase 3A — discovery projection
+
+Use a dedicated compact resource and explicit SQL selections for the browse board. Avoid loading consignor profiles, route geometry and detail-only cargo/site fields. Search still matches the full underlying columns, and the detail page keeps its original resource. Add stable ID tie-breaking for pagination. Compare the warm synthetic metrics against Phase 1 after CI; no production speed claim is made. Local directory cache and aliases remain an outstanding Phase 2 follow-up.

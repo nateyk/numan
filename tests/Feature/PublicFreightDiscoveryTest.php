@@ -8,6 +8,7 @@ use App\Models\Location;
 use App\Models\TruckType;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -312,5 +313,69 @@ it('sorts latest freight by publication date rather than the later pickup date',
         ->component('discover/index')
         ->where('freight.data.0.ulid', $recent->ulid)
         ->where('freight.data.1.ulid', $old->ulid)
+        ->etc());
+});
+
+it('selects only card columns and keeps full details off the discovery response', function () {
+    $origin = Location::factory()->create(['name' => 'Semera']);
+    $post = FreightPost::factory()->active()->create([
+        'origin_location_id' => $origin->id,
+        'item_name' => 'Compact cargo',
+        'cargo_description' => 'Searchable detail-only description',
+        'origin_site_note' => 'Detail-only pickup note',
+        'pickup_date' => today()->addDays(2)->toDateString(),
+        'pickup_date_flexibility_days' => 3,
+    ]);
+    FreightPostRoute::create([
+        'freight_post_id' => $post->id,
+        'distance_meters' => 95000,
+        'duration_seconds' => 7200,
+        'geometry' => ['type' => 'LineString', 'coordinates' => [[38.75, 8.98], [39.0, 9.0]]],
+    ]);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        $response = $this->get('/freight?search='.urlencode('Searchable detail-only'))->assertOk();
+        $queries = collect(DB::getQueryLog())->pluck('query');
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    $response->assertInertia(fn ($page) => $page
+        ->where('freight.total', 1)
+        ->where('freight.data.0.item_name', 'Compact cargo')
+        ->where('freight.data.0.origin.name', 'Semera')
+        ->where('freight.data.0.expires_on', today()->addDays(5)->toDateString())
+        ->where('freight.data.0.route_snapshot.distance_meters', 95000)
+        ->missing('freight.data.0.user_id')
+        ->missing('freight.data.0.cargo_description')
+        ->missing('freight.data.0.origin_site_note')
+        ->missing('freight.data.0.origin.latitude')
+        ->missing('freight.data.0.route_snapshot.geometry')
+        ->etc());
+
+    $routeQueries = $queries->filter(fn (string $sql) => str_contains($sql, 'freight_post_routes'));
+    expect($routeQueries)->toHaveCount(1);
+    expect($routeQueries->first())->not->toContain('geometry')->not->toContain('*');
+});
+
+it('keeps pagination deterministic when freight publication timestamps are identical', function () {
+    $posts = FreightPost::factory()->count(13)->active()->create([
+        'published_at' => now()->subHour(),
+        'created_at' => now()->subHour(),
+    ]);
+
+    $this->get('/freight')->assertOk()->assertInertia(fn ($page) => $page
+        ->where('freight.total', 13)
+        ->where('freight.data.0.ulid', $posts->last()->ulid)
+        ->has('freight.data', 12)
+        ->etc());
+
+    $this->get('/freight?page=2')->assertOk()->assertInertia(fn ($page) => $page
+        ->where('freight.data.0.ulid', $posts->first()->ulid)
+        ->has('freight.data', 1)
         ->etc());
 });

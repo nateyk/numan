@@ -13,7 +13,6 @@ export interface Freight {
     id: number;
     ulid: string;
     status: string;
-    cargo_description: string | null;
     item_name?: string | null;
     actual_weight?: string | null;
     weight_unit?: string | null;
@@ -26,7 +25,7 @@ export interface Freight {
     pickup_time?: string | null;
     truck_count?: number | null;
     /**
-     * FreightPostResource sends origin / destination / cargo_type /
+     * FreightDiscoveryResource sends origin / destination / cargo_type /
      * truck_type. A bare Eloquent model serialises the same relations as
      * origin_location / destination_location instead, so both are declared
      * and read through freightRoute() rather than picked apart here.
