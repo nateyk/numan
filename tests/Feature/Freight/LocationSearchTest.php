@@ -5,6 +5,7 @@ use App\Models\Location;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -348,4 +349,52 @@ it('does not cache provider failures', function () {
     $this->travel(3)->seconds();
     $this->getJson('/locations/search?q=Adwa&local_only=0')->assertOk()->assertJsonCount(1, 'locations');
     Http::assertSentCount(2);
+});
+
+it('finds Ethiopian city aliases by prefix and preserves the canonical local id', function () {
+    $adama = Location::factory()->create(['name' => 'Adama', 'region_name' => 'Oromia', 'type' => 'city', 'is_major_town' => true]);
+    $hawassa = Location::factory()->create(['name' => 'Hawassa', 'region_name' => 'Sidama', 'type' => 'city', 'is_major_town' => true]);
+    Location::factory()->create(['name' => 'Adama', 'region_name' => 'Amhara', 'type' => 'city', 'is_major_town' => true]);
+    Location::factory()->inactive()->create(['name' => 'Adama', 'region_name' => 'Oromia', 'type' => 'city', 'is_major_town' => true]);
+    Http::fake();
+
+    $this->getJson('/locations/search?q=Nazr&type=freight')->assertOk()
+        ->assertJsonCount(1, 'locations')->assertJsonPath('locations.0.id', $adama->id);
+    $this->getJson('/locations/search?q=Awassa&type=city')->assertOk()
+        ->assertJsonCount(1, 'locations')->assertJsonPath('locations.0.id', $hawassa->id);
+    $this->getJson('/locations/search?q=Awassa&type=town')->assertOk()
+        ->assertJsonCount(0, 'locations');
+    Http::assertNothingSent();
+});
+
+it('reuses warm local results and invalidates them when the directory changes', function () {
+    $location = Location::factory()->create(['name' => 'Adama', 'region_name' => 'Oromia', 'type' => 'city', 'is_major_town' => true]);
+    Http::fake();
+    $url = '/locations/search?q=Adama&type=city';
+
+    $this->getJson($url)->assertOk()->assertJsonPath('locations.0.id', $location->id);
+
+    DB::enableQueryLog();
+
+    try {
+        $this->getJson($url)->assertOk()->assertJsonPath('locations.0.id', $location->id);
+
+        $directoryQueries = collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains(
+            str_replace(['"', '`'], '', strtolower($query['query'])),
+            'from locations',
+        ));
+        expect($directoryQueries)->toBeEmpty();
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    $location->update(['is_active' => false]);
+    $this->getJson($url)->assertOk()->assertJsonCount(0, 'locations');
+
+    $location->update(['is_active' => true]);
+    $this->getJson($url)->assertOk()->assertJsonPath('locations.0.id', $location->id);
+
+    $location->delete();
+    $this->getJson($url)->assertOk()->assertJsonCount(0, 'locations');
+    Http::assertNothingSent();
 });
