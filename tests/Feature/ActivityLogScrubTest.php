@@ -32,7 +32,7 @@ it('writes no phone, email or legal name when a profile is created', function ()
         'legal_name' => 'SCRUBBED LEGAL',
     ]);
 
-    $properties = DB::table('activity_log')->pluck('properties')->implode(' ');
+    $properties = DB::table('activity_log')->get(['properties', 'attribute_changes'])->toJson();
 
     expect($properties)->not->toContain(AUDIT_PHONE_KEY);
     expect($properties)->not->toContain('SCRUBBED LEGAL');
@@ -54,7 +54,7 @@ it('writes no phone, whatsapp, email or legal name when a public profile changes
 
     $profile->update(['phone' => '+251966600009']);
 
-    $properties = DB::table('activity_log')->pluck('properties')->implode(' ');
+    $properties = DB::table('activity_log')->get(['properties', 'attribute_changes'])->toJson();
 
     expect($properties)->not->toContain(AUDIT_PHONE_KEY);
     expect($properties)->not->toContain('+251966600002');
@@ -72,7 +72,7 @@ it('writes no email or password hash when a user is created', function () {
 
     $user->update(['name' => 'Renamed Person']);
 
-    $properties = DB::table('activity_log')->pluck('properties')->implode(' ');
+    $properties = DB::table('activity_log')->get(['properties', 'attribute_changes'])->toJson();
 
     expect($properties)->not->toContain(AUDIT_EMAIL_KEY);
     expect($properties)->not->toContain('$2y$');
@@ -87,7 +87,7 @@ it('still records a non-sensitive change on a user', function () {
     $latest = DB::table('activity_log')->orderByDesc('id')->first();
 
     expect($latest->description)->toBe('updated');
-    expect($latest->properties)->toContain('am');
+    expect($latest->attribute_changes)->toContain('am');
 });
 
 it('still records a visibility flag change on a public profile', function () {
@@ -108,8 +108,9 @@ it('still records a visibility flag change on a public profile', function () {
         ->orderByDesc('id')
         ->first();
 
-    expect($latest->properties)->toContain('phone_visible');
-    expect($latest->properties)->not->toContain(AUDIT_PHONE_KEY);
+    expect($latest->attribute_changes)->toContain('phone_visible');
+    expect($latest->attribute_changes)->not->toContain(AUDIT_PHONE_KEY);
+    expect($latest->properties ?? '')->not->toContain(AUDIT_PHONE_KEY);
 });
 
 // ── 2. the scrubber removes what history held ─────────────────────────────
@@ -250,10 +251,15 @@ it('the migration scrubs pre-existing rows, keeps the row, and is idempotent', f
 
 // ── 3. the read path strips it again ──────────────────────────────────────
 
-it('the workspace activity page never returns sensitive properties to a member', function () {
+it('the workspace activity page never returns sensitive properties to a member', function (bool $splitChanges) {
     $owner = User::factory()->create(['email_verified_at' => now(), 'onboarded_at' => now()]);
     $workspace = app(WorkspaceService::class)->createPersonalWorkspace($owner);
     $owner->update(['current_workspace_id' => $workspace->id]);
+
+    $changes = [
+        'attributes' => ['display_name' => 'Before', 'phone' => AUDIT_PHONE_KEY],
+        'old' => ['phone' => '+251966600002'],
+    ];
 
     // A row that predates the allowlists, scoped to this workspace.
     DB::table('activity_log')->insert([
@@ -263,11 +269,8 @@ it('the workspace activity page never returns sensitive properties to a member',
         'subject_id' => 1,
         'causer_type' => 'App\\Models\\User',
         'causer_id' => $owner->id,
-        'properties' => json_encode([
-            'attributes' => ['display_name' => 'Before', 'phone' => AUDIT_PHONE_KEY],
-            'old' => ['phone' => '+251966600002'],
-            'workspace_id' => $workspace->id,
-        ]),
+        'properties' => json_encode(['workspace_id' => $workspace->id] + ($splitChanges ? [] : $changes)),
+        'attribute_changes' => $splitChanges ? json_encode($changes) : null,
         'created_at' => now()->subDay(),
         'updated_at' => now()->subDay(),
     ]);
@@ -282,7 +285,7 @@ it('the workspace activity page never returns sensitive properties to a member',
     expect($payload)->not->toContain(AUDIT_PHONE_KEY);
     expect($payload)->not->toContain('+251966600002');
     expect($payload)->toContain('Before');
-});
+})->with(['legacy properties only' => false, 'split attribute changes' => true]);
 
 it('the activity CSV export never contains properties at all', function () {
     $owner = User::factory()->create(['email_verified_at' => now(), 'onboarded_at' => now()]);

@@ -37,8 +37,8 @@ class ExportPersonalDataJob implements ShouldQueue
         ];
 
         // Capture generic Activity Logs safely if available natively.
-        if (method_exists($this->user, 'activities')) {
-            $data['activities'] = $this->user->activities()->take(1000)->get()->toArray();
+        if (method_exists($this->user, 'activitiesAsSubject')) {
+            $data['activities'] = $this->user->activitiesAsSubject()->take(1000)->get()->toArray();
         }
 
         $json = json_encode($data, JSON_PRETTY_PRINT);
