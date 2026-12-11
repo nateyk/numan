@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\ActivityLogPayload;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -41,7 +42,7 @@ class AuditLogController extends Controller
                     'id' => $activity->causer->id,
                     'name' => $activity->causer->name,
                 ] : null,
-                'properties' => $activity->properties->count() > 0 ? $activity->properties->toArray() : null,
+                'properties' => ActivityLogPayload::properties($activity) ?: null,
                 'created_at' => $activity->created_at?->toISOString(),
             ])
             ->withQueryString();

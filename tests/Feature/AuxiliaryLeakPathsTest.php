@@ -45,10 +45,10 @@ it('the activity log never stores a profile phone or legal name', function () {
 
     $properties = DB::table('activity_log')
         ->where('subject_type', 'like', '%Profile')
-        ->pluck('properties')
-        ->implode(' ');
+        ->get(['properties', 'attribute_changes'])
+        ->toJson();
 
-    expect($properties)->not->toBeEmpty();
+    expect($properties)->toContain('Audited');
     expect($properties)->not->toContain(AUDIT_PHONE);
     expect($properties)->not->toContain('+251944400009');
     expect($properties)->not->toContain(AUDIT_LEGAL);
@@ -69,10 +69,10 @@ it('the activity log never stores transport contact details', function () {
 
     $properties = DB::table('activity_log')
         ->where('subject_type', 'like', '%Profile')
-        ->pluck('properties')
-        ->implode(' ');
+        ->get(['properties', 'attribute_changes'])
+        ->toJson();
 
-    expect($properties)->not->toBeEmpty();
+    expect($properties)->toContain('Audited Transporter');
 
     foreach ([AUDIT_PHONE, AUDIT_WHATSAPP, AUDIT_EMAIL, AUDIT_LEGAL] as $needle) {
         expect($properties)->not->toContain($needle);
@@ -97,7 +97,7 @@ it('the activity log still records the non-sensitive change', function () {
 
     expect($latest)->not->toBeNull();
     expect($latest->description)->toBe('updated');
-    expect($latest->properties)->toContain('After');
+    expect($latest->attribute_changes)->toContain('After');
 });
 
 it('a visibility flag change is still audited', function () {
@@ -110,13 +110,14 @@ it('a visibility flag change is still audited', function () {
 
     $profile->update(['phone_visible' => false]);
 
-    $properties = DB::table('activity_log')
+    $latest = DB::table('activity_log')
         ->where('subject_type', 'like', '%Profile')
         ->orderByDesc('id')
-        ->value('properties');
+        ->first();
 
-    expect($properties)->toContain('phone_visible');
-    expect($properties)->not->toContain(AUDIT_PHONE);
+    expect($latest->attribute_changes)->toContain('phone_visible');
+    expect($latest->attribute_changes)->not->toContain(AUDIT_PHONE);
+    expect($latest->properties ?? '')->not->toContain(AUDIT_PHONE);
 });
 
 // ── shared Inertia props ──────────────────────────────────────────────────

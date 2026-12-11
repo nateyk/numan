@@ -54,7 +54,7 @@ class WorkspaceExportService
                     'id' => $log->id,
                     'description' => $log->description,
                     'event' => $log->event,
-                    'properties' => $log->properties,
+                    'properties' => ActivityLogPayload::properties($log),
                     'created_at' => $log->created_at->toIso8601String(),
                 ])->toArray(),
         ];

@@ -13,7 +13,7 @@ use Database\Seeders\MarketplacePlanSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Spatie\Activitylog\Traits\LogsActivity;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
 
 /**
  * ETB revenue totals, the admin badge, the scrubber keys, and the billing
@@ -163,7 +163,7 @@ it('the transaction model is not activity-logged', function () {
 it('no activity row ever holds a manual payer phone or bank reference', function () {
     revenueRow('manual', 'monthly', 449);
 
-    $properties = DB::table('activity_log')->pluck('properties')->implode(' ');
+    $properties = DB::table('activity_log')->get(['properties', 'attribute_changes'])->toJson();
 
     expect($properties)->not->toContain('+251911223344');
     expect($properties)->not->toContain('FT123456789');
