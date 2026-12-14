@@ -10,6 +10,7 @@ interface Props {
     size?: 'default' | 'sm' | 'lg' | 'icon';
     label?: string;
     onBeforePost?: () => boolean;
+    onProfileSetup?: (resumePosting: () => void) => void;
     children?: ReactNode;
 }
 
@@ -26,6 +27,7 @@ export function PostFreightButton({
     size = 'default',
     label = 'Post Freight',
     onBeforePost,
+    onProfileSetup,
     children,
 }: Props) {
     const { auth, profile_setup } = usePage<SharedData>().props;
@@ -57,7 +59,11 @@ export function PostFreightButton({
 
     const start = () => {
         if (profile_setup?.required) {
-            setSetupOpen(true);
+            if (onProfileSetup) {
+                onProfileSetup(post);
+            } else {
+                setSetupOpen(true);
+            }
             return;
         }
 
@@ -74,14 +80,16 @@ export function PostFreightButton({
             >
                 {content}
             </Button>
-            <ProfileSetupDialog
-                open={setupOpen}
-                onOpenChange={setSetupOpen}
-                onComplete={() => {
-                    setSetupOpen(false);
-                    post();
-                }}
-            />
+            {!onProfileSetup && (
+                <ProfileSetupDialog
+                    open={setupOpen}
+                    onOpenChange={setSetupOpen}
+                    onComplete={() => {
+                        setSetupOpen(false);
+                        post();
+                    }}
+                />
+            )}
         </>
     );
 }

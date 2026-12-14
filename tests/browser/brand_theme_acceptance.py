@@ -167,6 +167,70 @@ def check_mobile_landing_drawer(page, name, signed_in, admin):
     assert_fit(page, name)
 
 
+def check_mobile_freight_drawer(page, name, active_browse, admin):
+    trigger = page.get_by_role("button", name="Open navigation menu")
+    trigger.click()
+    drawer = page.get_by_role("dialog", name="Freight navigation")
+    expect(drawer).to_be_visible()
+    close = drawer.get_by_role("button", name="Close navigation menu")
+    browse = drawer.get_by_role("link", name="Browse freight", exact=True)
+    post = drawer.get_by_role("button", name="Post a Load")
+    expect(post).to_be_visible()
+    if active_browse:
+        expect(browse).to_have_attribute("aria-current", "page")
+    else:
+        expect(browse).not_to_have_attribute("aria-current", "page")
+    expect(drawer.get_by_role("link", name="My Freight")).to_be_visible()
+    expect(drawer.get_by_role("link", name="Admin", exact=True)).to_have_count(int(admin))
+
+    page.wait_for_function("""() => {
+        const panel = document.querySelector('[data-slot="sheet-content"]');
+        return panel && Math.abs(panel.getBoundingClientRect().right - window.innerWidth) <= 2;
+    }""")
+    post_box = post.bounding_box()
+    account_box = drawer.get_by_text("Signed in as").bounding_box()
+    close_box = close.bounding_box()
+    assert post_box and account_box and close_box
+    assert 0 < account_box["y"] - (post_box["y"] + post_box["height"]) < 60, (
+        f"{name}: excessive whitespace before account navigation"
+    )
+    assert close_box["width"] >= 44 and close_box["height"] >= 44
+    assert_fit(page, name)
+    page.screenshot(path=str(EVIDENCE / f"theme-{name}-drawer.png"))
+
+    sign_out = drawer.get_by_role("button", name="Sign out")
+    sign_out.scroll_into_view_if_needed()
+    expect(sign_out).to_be_in_viewport()
+    assert abs(close.bounding_box()["y"] - close_box["y"]) <= 2, (
+        f"{name}: drawer header moves when account links scroll"
+    )
+    page.keyboard.press("Escape")
+    expect(drawer).to_have_count(0)
+    expect(trigger).to_be_focused()
+
+    trigger.click()
+    expect(drawer).to_be_visible()
+    close.click()
+    expect(drawer).to_have_count(0)
+
+    if active_browse and not admin:
+        # The carrier fixture needs to finish its profile before posting.
+        trigger.click()
+        post.click()
+        expect(drawer).to_have_count(0)
+        setup = page.get_by_role("dialog", name="Finish your public profile")
+        expect(setup).to_be_visible()
+        setup.get_by_role("button", name="Cancel").click()
+        expect(setup).to_have_count(0)
+
+    trigger.click()
+    expect(drawer).to_be_visible()
+    original_viewport = page.viewport_size
+    page.set_viewport_size({"width": 1024, "height": original_viewport["height"]})
+    expect(drawer).to_have_count(0)
+    page.set_viewport_size(original_viewport)
+
+
 def check_page(browser, spec, fixtures):
     name, route, email_key, mode, width, height = spec
     mobile = width < 768
@@ -199,6 +263,8 @@ def check_page(browser, spec, fixtures):
             check_mobile_landing_drawer(
                 page, name, signed_in=bool(email_key), admin=email_key == "admin_email"
             )
+        if mobile and (path == "/freight" or path.startswith("/freight/")):
+            check_mobile_freight_drawer(page, name, path == "/freight", email_key == "admin_email")
 
         if path == "/login":
             expect(page.locator('img[src="/brand/numanfreight-wordmark-white.svg"]')).to_be_visible()
@@ -256,6 +322,7 @@ def main():
         ("landing-admin-mobile", "/", "admin_email", "light", 390, 640),
         ("login-dark-mobile", "/login", None, "dark", 390, 844),
         ("freight-list-light-mobile", "/freight", "transporter_email", "light", 390, 844),
+        ("freight-list-short-admin-mobile", "/freight", "admin_email", "light", 320, 480),
         ("freight-list-dark-desktop", "/freight", "transporter_email", "dark", 1280, 800),
         ("freight-detail-dark-mobile", "/freight/{contact_ulid}", "transporter_email", "dark", 390, 844),
         ("dashboard-light-desktop", "/dashboard", "consignor_email", "light", 1280, 800),
