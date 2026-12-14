@@ -1,9 +1,11 @@
 import BrandLockup from '@/components/brand-lockup';
 import { PostFreightButton } from '@/components/profile/post-freight-button';
+import { ProfileSetupDialog } from '@/components/profile/profile-setup-dialog';
 import { PublicAccountMenu } from '@/components/public-account-menu';
 import { Button } from '@/components/ui/button';
 import {
     Sheet,
+    SheetClose,
     SheetContent,
     SheetDescription,
     SheetHeader,
@@ -14,8 +16,8 @@ import { login, register } from '@/routes';
 import { discovery, myInterests } from '@/routes/freight';
 import { type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { Menu } from 'lucide-react';
-import { useState } from 'react';
+import { Bookmark, Compass, Menu, Plus, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 /**
  * The freight-scoped chrome for the public browse pages.
@@ -28,8 +30,8 @@ import { useState } from 'react';
  */
 
 const navLinks = [
-    { href: discovery(), label: 'Browse' },
-    { href: myInterests(), label: 'My Interests' },
+    { href: discovery(), label: 'Browse', Icon: Compass },
+    { href: myInterests(), label: 'My Interests', Icon: Bookmark },
 ];
 
 const postLinkClass =
@@ -88,12 +90,25 @@ export function DiscoveryHeader({
     canRegister?: boolean;
 }) {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    const [profileSetupOpen, setProfileSetupOpen] = useState(false);
+    const resumePosting = useRef<(() => void) | null>(null);
     const page = usePage<SharedData>();
     const currentUrl = page.url.split('?')[0];
     const interestsEnabled = page.props.marketplace?.interests_enabled ?? false;
     const links = interestsEnabled
         ? navLinks
         : navLinks.filter((link) => link.label !== 'My Interests');
+    const closeMobileMenu = () => setMobileMenuOpen(false);
+
+    useEffect(() => {
+        const desktop = window.matchMedia('(min-width: 48rem)');
+        const closeOnDesktop = (event: MediaQueryListEvent) => {
+            if (event.matches) setMobileMenuOpen(false);
+        };
+
+        desktop.addEventListener('change', closeOnDesktop);
+        return () => desktop.removeEventListener('change', closeOnDesktop);
+    }, []);
 
     return (
         <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur-sm">
@@ -142,65 +157,123 @@ export function DiscoveryHeader({
                         <Button
                             variant="ghost"
                             size="icon"
-                            className="md:hidden"
+                            className="size-11 md:hidden"
                             aria-label="Open navigation menu"
                         >
-                            <Menu className="size-5" />
+                            <Menu className="size-5" aria-hidden="true" />
                         </Button>
                     </SheetTrigger>
                     <SheetContent
                         side="right"
-                        className="w-[calc(100%-2rem)] max-w-sm gap-0 overflow-y-auto px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-sm [&>button]:top-1 [&>button]:right-1 [&>button]:flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center"
+                        showCloseButton={false}
+                        onCloseAutoFocus={() => {
+                            if (resumePosting.current)
+                                setProfileSetupOpen(true);
+                        }}
+                        overlayClassName="bg-brand-navy/40 backdrop-blur-[3px] motion-reduce:animate-none dark:bg-black/65"
+                        className="h-dvh w-[min(86vw,22rem)] max-w-none gap-0 overflow-hidden bg-card shadow-xl data-[state=closed]:duration-200 data-[state=open]:duration-300 motion-reduce:animate-none sm:max-w-none"
                     >
-                        <SheetHeader className="border-b px-1 pb-4">
-                            <SheetTitle className="text-base">Menu</SheetTitle>
+                        <SheetHeader className="flex-row items-center justify-between gap-2 border-b py-2 pt-[max(0.5rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pl-4">
+                            <SheetTitle className="sr-only">
+                                Freight navigation
+                            </SheetTitle>
                             <SheetDescription className="sr-only">
                                 Browse freight pages and manage your account.
                             </SheetDescription>
+                            <Link
+                                href={discovery()}
+                                onClick={closeMobileMenu}
+                                aria-label="Numan Freight — browse freight"
+                                className="min-w-0 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            >
+                                <BrandLockup wordmarkClassName="w-[112px]" />
+                            </Link>
+                            <SheetClose asChild>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="size-11 shrink-0 rounded-full bg-muted"
+                                    aria-label="Close navigation menu"
+                                >
+                                    <X className="size-5" aria-hidden="true" />
+                                </Button>
+                            </SheetClose>
                         </SheetHeader>
 
-                        <nav
-                            aria-label="Freight pages"
-                            className="flex flex-col gap-1 py-4"
+                        <div
+                            data-test="freight-navigation-scroll"
+                            className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))]"
                         >
-                            {links.map((link) => (
-                                <Link
-                                    key={link.href.url}
-                                    href={link.href}
-                                    aria-current={
-                                        currentUrl === link.href.url
-                                            ? 'page'
-                                            : undefined
-                                    }
-                                    onClick={() => setMobileMenuOpen(false)}
-                                    className={`flex min-h-11 items-center rounded-md px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
-                                        currentUrl === link.href.url
-                                            ? 'bg-muted text-foreground'
-                                            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                                    }`}
-                                >
-                                    {link.label}
-                                </Link>
-                            ))}
-                            <PostFreightButton
-                                label="Post a Load"
-                                className="mt-2 min-h-11 w-full justify-center text-sm"
-                                onBeforePost={() => {
-                                    setMobileMenuOpen(false);
-                                    return true;
-                                }}
-                            />
-                        </nav>
+                            <nav
+                                aria-label="Freight pages"
+                                className="grid gap-1"
+                            >
+                                {links.map(({ href, label, Icon }) => {
+                                    const active = currentUrl === href.url;
 
-                        <div className="mt-auto border-t pt-4">
-                            <AccountLinks
-                                canRegister={canRegister}
-                                onNavigate={() => setMobileMenuOpen(false)}
-                                inline
-                            />
+                                    return (
+                                        <Link
+                                            key={href.url}
+                                            href={href}
+                                            aria-current={
+                                                active ? 'page' : undefined
+                                            }
+                                            onClick={closeMobileMenu}
+                                            className={`flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${active ? 'bg-primary/10 font-semibold text-primary' : 'text-foreground hover:bg-muted'}`}
+                                        >
+                                            <Icon
+                                                className="size-4 shrink-0"
+                                                aria-hidden="true"
+                                            />
+                                            {label === 'Browse'
+                                                ? 'Browse freight'
+                                                : label}
+                                        </Link>
+                                    );
+                                })}
+                                <PostFreightButton
+                                    label="Post a Load"
+                                    className="mt-2 min-h-11 w-full gap-2"
+                                    onBeforePost={() => {
+                                        closeMobileMenu();
+                                        return true;
+                                    }}
+                                    onProfileSetup={(resume) => {
+                                        resumePosting.current = resume;
+                                        closeMobileMenu();
+                                    }}
+                                >
+                                    <Plus
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                    Post a Load
+                                </PostFreightButton>
+                            </nav>
+
+                            <div className="grid gap-1 border-t pt-4">
+                                <AccountLinks
+                                    canRegister={canRegister}
+                                    onNavigate={closeMobileMenu}
+                                    inline
+                                />
+                            </div>
                         </div>
                     </SheetContent>
                 </Sheet>
+                <ProfileSetupDialog
+                    open={profileSetupOpen}
+                    onOpenChange={(open) => {
+                        setProfileSetupOpen(open);
+                        if (!open) resumePosting.current = null;
+                    }}
+                    onComplete={() => {
+                        setProfileSetupOpen(false);
+                        resumePosting.current?.();
+                        resumePosting.current = null;
+                    }}
+                />
             </div>
         </header>
     );

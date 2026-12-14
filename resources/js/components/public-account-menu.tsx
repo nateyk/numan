@@ -43,7 +43,10 @@ export function PublicAccountMenu({
     className,
     display = 'dropdown',
 }: PublicAccountMenuProps) {
-    const { auth, is_individual } = usePage<SharedData>().props;
+    const {
+        props: { auth, is_individual },
+        url,
+    } = usePage<SharedData>();
     const getInitials = useInitials();
     const user = auth.user;
 
@@ -57,18 +60,35 @@ export function PublicAccountMenu({
     // A modal navigation sheet should not open a second floating menu.
     // Render the same account destinations as full-width links on phones.
     if (display === 'inline') {
+        const currentPath = url.split('?')[0];
         const itemClassName =
             'flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+        const accountLinks = [
+            { href: '/my-freight', label: 'My Freight', Icon: Package },
+            { href: '/public-profile', label: 'My Profile', Icon: UserRound },
+            ...(showWorkspaceLinks
+                ? [{ href: '/dashboard', label: 'Dashboard', Icon: LayoutGrid }]
+                : []),
+            ...(isSuperadmin
+                ? [
+                      {
+                          href: adminDashboard().url,
+                          label: 'Admin',
+                          Icon: ShieldAlert,
+                      },
+                  ]
+                : []),
+        ];
 
         return (
             <div className="min-w-0">
-                <div className="flex min-w-0 items-center gap-3 px-2 pb-3">
+                <div className="flex min-w-0 items-center gap-3 rounded-lg bg-muted/60 px-3 py-2.5">
                     <Avatar className="size-10 shrink-0 rounded-full">
                         <AvatarImage
                             src={user.avatar_url || user.avatar}
                             alt=""
                         />
-                        <AvatarFallback className="rounded-full bg-muted text-sm">
+                        <AvatarFallback className="rounded-full bg-background text-sm">
                             {getInitials(user.name)}
                         </AvatarFallback>
                     </Avatar>
@@ -84,59 +104,27 @@ export function PublicAccountMenu({
                         </p>
                     </div>
                 </div>
-                <nav
-                    aria-label="Account"
-                    className="flex flex-col gap-1 border-t pt-3"
-                >
-                    <Link
-                        href="/my-freight"
-                        className={itemClassName}
-                        onClick={onNavigate}
-                    >
-                        <Package
-                            className="size-4 shrink-0 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                        My Freight
-                    </Link>
-                    <Link
-                        href="/public-profile"
-                        className={itemClassName}
-                        onClick={onNavigate}
-                    >
-                        <UserRound
-                            className="size-4 shrink-0 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                        My Profile
-                    </Link>
-                    {showWorkspaceLinks && (
-                        <Link
-                            href="/dashboard"
-                            className={itemClassName}
-                            onClick={onNavigate}
-                        >
-                            <LayoutGrid
-                                className="size-4 shrink-0 text-muted-foreground"
-                                aria-hidden="true"
-                            />
-                            Dashboard
-                        </Link>
-                    )}
-                    {isSuperadmin && (
-                        <Link
-                            href={adminDashboard()}
-                            className={itemClassName}
-                            onClick={onNavigate}
-                        >
-                            <ShieldAlert
-                                className="size-4 shrink-0 text-muted-foreground"
-                                aria-hidden="true"
-                            />
-                            Admin
-                        </Link>
-                    )}
-                    <div className="my-2 border-t" aria-hidden="true" />
+                <nav aria-label="Account" className="mt-2 grid gap-0.5">
+                    {accountLinks.map(({ href, label, Icon }) => {
+                        const active = currentPath === href;
+
+                        return (
+                            <Link
+                                key={href}
+                                href={href}
+                                className={`${itemClassName}${active ? 'bg-primary/10 font-semibold text-primary' : ''}`}
+                                aria-current={active ? 'page' : undefined}
+                                onClick={onNavigate}
+                            >
+                                <Icon
+                                    className="size-4 shrink-0 text-muted-foreground"
+                                    aria-hidden="true"
+                                />
+                                {label}
+                            </Link>
+                        );
+                    })}
+                    <div className="my-1.5 border-t" aria-hidden="true" />
                     <Link
                         href={edit()}
                         className={itemClassName}
