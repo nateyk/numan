@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { freightPublicationLabel } from '@/lib/freight-dates';
 import type { SharedData } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, ArrowRight, MapPin, Users } from 'lucide-react';
@@ -224,15 +225,23 @@ export default function FreightShow({
                 title={`${post.origin?.name ?? 'Freight'} → ${post.destination?.name ?? ''} — Numan Freight`}
             />
 
-            <div className="min-h-screen bg-background text-foreground">
+            <div className="flex min-h-screen flex-col bg-background text-foreground">
                 <DiscoveryHeader canRegister={canRegister} />
 
-                <main>
-                    <div className="mx-auto w-full max-w-7xl px-4 pt-3 sm:px-6 sm:pt-6 lg:px-8">
-                        <Button variant="ghost" size="sm" asChild>
+                <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+                    <div>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            className="min-h-10 shadow-none"
+                            asChild
+                        >
                             <Link href="/freight">
-                                <ArrowLeft className="mr-2 size-4" /> Back to
-                                Freight
+                                <ArrowLeft
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
+                                Back to Freight
                             </Link>
                         </Button>
 
@@ -264,10 +273,10 @@ export default function FreightShow({
                         )}
                     </div>
 
-                    <section className="py-3 sm:py-6">
-                        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-                            <div className="mb-3 flex flex-wrap items-start justify-between gap-2 sm:mb-6">
-                                <h1 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xl font-semibold tracking-tight sm:gap-x-3 sm:text-3xl">
+                    <section>
+                        <div className="space-y-4">
+                            <header className="space-y-2">
+                                <h1 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-2xl font-semibold tracking-tight sm:gap-x-3 sm:text-3xl">
                                     <MapPin
                                         className="size-5 shrink-0 text-primary sm:size-6"
                                         aria-hidden="true"
@@ -285,39 +294,42 @@ export default function FreightShow({
                                             'Destination'}
                                     </span>
                                 </h1>
-                                {post.status && (
-                                    <Badge
-                                        variant={
-                                            post.status === 'active'
-                                                ? 'default'
-                                                : 'secondary'
-                                        }
-                                        className="shrink-0 capitalize"
-                                    >
-                                        {post.arrived_at
-                                            ? 'Arrived'
-                                            : post.closure_reason ===
-                                                'cancelled'
-                                              ? 'Cancelled'
-                                              : post.status.replaceAll(
-                                                    '_',
-                                                    ' ',
-                                                )}
-                                    </Badge>
-                                )}
-                            </div>
-
-                            <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-12">
-                                {/* Wide: Freight Details on the left, Consignor Poster
-                                    with the action buttons on the right. Compact: they
-                                    stack in this order, so the details — what a
-                                    transporter actually evaluates — come first and
-                                    the call to action follows underneath. */}
-                                <div className="lg:col-span-8">
-                                    <FreightDetailsCard post={post} />
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                                    {post.status && (
+                                        <Badge
+                                            variant={
+                                                post.status === 'active'
+                                                    ? 'default'
+                                                    : 'secondary'
+                                            }
+                                            className="shrink-0 capitalize"
+                                        >
+                                            {post.arrived_at
+                                                ? 'Arrived'
+                                                : post.closure_reason ===
+                                                    'cancelled'
+                                                  ? 'Cancelled'
+                                                  : post.status.replaceAll(
+                                                        '_',
+                                                        ' ',
+                                                    )}
+                                        </Badge>
+                                    )}
+                                    {(post.published_at || post.created_at) && (
+                                        <span>
+                                            {freightPublicationLabel(post)}
+                                        </span>
+                                    )}
                                 </div>
+                            </header>
 
-                                <div className="space-y-4 lg:col-span-4">
+                            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_21rem]">
+                                <FreightDetailsCard post={post} />
+
+                                <aside
+                                    className="min-w-0 space-y-3"
+                                    aria-label="Consignor and listing actions"
+                                >
                                     <ConsignorPosterCard
                                         owner={post.owner ?? null}
                                         ulid={post.ulid}
@@ -584,17 +596,7 @@ export default function FreightShow({
                                             </DialogFooter>
                                         </DialogContent>
                                     </Dialog>
-
-                                    <Button
-                                        variant="ghost"
-                                        className="w-full"
-                                        asChild
-                                    >
-                                        <Link href="/freight">
-                                            Browse More Freight
-                                        </Link>
-                                    </Button>
-                                </div>
+                                </aside>
                             </div>
                         </div>
                     </section>

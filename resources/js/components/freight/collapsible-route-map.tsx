@@ -48,19 +48,19 @@ export default function CollapsibleRouteMap({
 
     return (
         <Collapsible open={open} onOpenChange={setOpen}>
-            <div className="border-t border-border pt-3">
+            <div className="mt-1 border-t pt-2">
                 <CollapsibleTrigger asChild>
                     <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="min-h-10 gap-2"
+                        className="min-h-10 w-full justify-start gap-2 shadow-none"
                         data-test="freight-route-map-toggle"
                     >
                         <Map className="size-4" aria-hidden="true" />
                         {open ? 'Hide route map' : 'Show route map'}
                         <ChevronDown
-                            className={`size-4 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`}
+                            className={`ml-auto size-4 text-muted-foreground motion-safe:transition-transform ${open ? 'rotate-180' : ''}`}
                             aria-hidden="true"
                         />
                     </Button>
@@ -71,7 +71,7 @@ export default function CollapsibleRouteMap({
                     <div
                         role="region"
                         aria-label="Expanded freight route map"
-                        className="space-y-2 pt-3"
+                        className="space-y-2 pt-2"
                         data-test="freight-route-map"
                     >
                         <RoutePreviewMap
@@ -80,7 +80,7 @@ export default function CollapsibleRouteMap({
                             toLat={toLat}
                             toLng={toLng}
                             geometry={routeSnapshot?.geometry}
-                            className="h-72 w-full !rounded-md sm:h-80"
+                            className="h-52! w-full sm:h-60!"
                         />
                         <p className="text-xs leading-relaxed text-muted-foreground">
                             {fromName && toName

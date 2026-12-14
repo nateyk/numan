@@ -80,10 +80,8 @@ test('renders the complete freight load sheet with separate actual and tariff we
         React.createElement(FreightDetailsCard, { post }),
     );
     for (const value of [
-        'Route &amp; schedule',
+        'Route &amp; pickup',
         'Cargo &amp; truck',
-        'Djibouti (Djibouti)',
-        'Wolkite (Central Ethiopia)',
         'General Cargo',
         '360.00 quintal',
         '400 quintal',
@@ -91,13 +89,12 @@ test('renders the complete freight load sheet with separate actual and tariff we
         'Flatbed × 39',
         'Direct offer',
         '14:27',
-        'Created',
         'Loading gate 2',
         'Call at arrival',
         'Handle carefully',
         'ETB 50000',
         '2%',
-        'View route map',
+        'Show route map',
     ]) {
         assert.ok(html.includes(value), `Missing ${value}`);
     }
@@ -108,36 +105,36 @@ test('handles missing data without exposing invalid values or an unusable map', 
     const html = renderToStaticMarkup(
         React.createElement(FreightDetailsCard, { post: {} }),
     );
-    assert.ok(html.includes('Not stated'));
+    assert.ok(html.includes('Cargo not specified'));
     assert.ok(html.includes('Flexible'));
-    assert.ok(html.includes('Any truck'));
-    assert.ok(!/undefined|Invalid Date|NaN|View route map/.test(html));
+    assert.ok(!/undefined|Invalid Date|NaN|Show route map/.test(html));
 });
 
-test('offers the map as an on-demand dialog beside the route heading', () => {
+test('offers a collapsed inline map inside the route panel', () => {
     const html = renderToStaticMarkup(
         React.createElement(FreightDetailsCard, { post }),
     );
-    assert.match(html, /aria-haspopup="dialog"/);
     assert.match(html, /aria-expanded="false"/);
+    assert.doesNotMatch(
+        html,
+        /aria-haspopup="dialog"|Expanded freight route map/,
+    );
     const routeSection = html.slice(
-        html.indexOf('<section'),
-        html.indexOf('</section>'),
+        html.indexOf('<section aria-labelledby="freight-route-heading"'),
+        html.indexOf(
+            '</section>',
+            html.indexOf('<section aria-labelledby="freight-route-heading"'),
+        ),
     );
-    assert.ok(
-        routeSection.indexOf('View route map') < routeSection.indexOf('<dl>'),
-    );
-    assert.ok(!html.includes('Loading map'));
+    assert.match(routeSection, /<\/dl>.*Show route map/);
 });
 
-test('shows the listing status beside the freight details title', () => {
+test('keeps pickup and delivery notes separate from the cargo and route panels', () => {
     const html = renderToStaticMarkup(
         React.createElement(FreightDetailsCard, { post }),
     );
-    const header = html.slice(
-        html.indexOf('data-slot="card-header"'),
-        html.indexOf('data-slot="card-content"'),
+    assert.match(
+        html,
+        /<section aria-labelledby="freight-site-notes-heading".*Pickup &amp; delivery notes.*Loading gate 2.*Call at arrival/,
     );
-    assert.ok(header.includes('Freight details'));
-    assert.ok(header.includes('active'));
 });
