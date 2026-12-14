@@ -319,12 +319,12 @@ def transporter_contact_privacy(browser, fixtures):
         expect(guest_page.get_by_text("Warehouse loading entrance")).to_be_visible()
         expect(guest_page.get_by_text("Receiver gate")).to_be_visible()
 
-        route_panel = guest_page.get_by_role("region", name="Route & pickup")
-        map_button = route_panel.get_by_role("button", name="Show route map")
+        notes_panel = guest_page.get_by_role("region", name="Pickup & delivery notes")
+        map_button = notes_panel.get_by_role("button", name="Show route map")
         expect(map_button).to_be_visible()
         expect(guest_page.get_by_role("region", name="Expanded freight route map")).to_have_count(0)
         map_button.click()
-        map_region = guest_page.get_by_role("region", name="Expanded freight route map")
+        map_region = notes_panel.get_by_role("region", name="Expanded freight route map")
         expect(map_region).to_be_visible()
         expect(map_region.locator(".leaflet-container")).to_be_visible(timeout=20000)
         assert map_region.evaluate(

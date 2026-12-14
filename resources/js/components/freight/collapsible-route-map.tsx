@@ -28,27 +28,19 @@ export default function CollapsibleRouteMap({
     toName,
     routeSnapshot,
 }: {
-    fromLat: number | null;
-    fromLng: number | null;
-    toLat: number | null;
-    toLng: number | null;
+    fromLat: number;
+    fromLng: number;
+    toLat: number;
+    toLng: number;
     fromName?: string;
     toName?: string;
     routeSnapshot: RouteSnapshot;
 }) {
     const [open, setOpen] = useState(false);
 
-    const hasPoints =
-        fromLat !== null &&
-        fromLng !== null &&
-        toLat !== null &&
-        toLng !== null;
-
-    if (!hasPoints) return null;
-
     return (
         <Collapsible open={open} onOpenChange={setOpen}>
-            <div className="mt-1 border-t pt-2">
+            <div className="pt-2">
                 <CollapsibleTrigger asChild>
                     <Button
                         type="button"

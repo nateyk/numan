@@ -114,6 +114,16 @@ export default function FreightDetailsCard({
               .filter(Boolean)
               .join(' · ')
         : null;
+    const fromLat = latitudeOf(post.origin);
+    const fromLng = longitudeOf(post.origin);
+    const toLat = latitudeOf(post.destination);
+    const toLng = longitudeOf(post.destination);
+    const hasRouteMap =
+        fromLat !== null &&
+        fromLng !== null &&
+        toLat !== null &&
+        toLng !== null;
+    const hasSiteNotes = post.origin_site_note || post.destination_site_note;
 
     const pickup = post.pickup_date
         ? formatFreightDate(post.pickup_date)
@@ -252,19 +262,10 @@ export default function FreightDetailsCard({
                             value={freightLifecycleLabel(post)}
                         />
                     </dl>
-                    <CollapsibleRouteMap
-                        fromLat={latitudeOf(post.origin)}
-                        fromLng={longitudeOf(post.origin)}
-                        toLat={latitudeOf(post.destination)}
-                        toLng={longitudeOf(post.destination)}
-                        fromName={post.origin?.name}
-                        toName={post.destination?.name}
-                        routeSnapshot={post.route_snapshot}
-                    />
                 </section>
             </div>
 
-            {(post.origin_site_note || post.destination_site_note) && (
+            {(hasSiteNotes || hasRouteMap) && (
                 <section
                     aria-labelledby="freight-site-notes-heading"
                     className="rounded-lg border bg-card px-4 py-3"
@@ -279,20 +280,33 @@ export default function FreightDetailsCard({
                         />
                         Pickup &amp; delivery notes
                     </h2>
-                    <dl className="divide-y divide-border/50">
-                        {post.origin_site_note && (
-                            <Fact
-                                label="Pickup"
-                                value={post.origin_site_note}
-                            />
-                        )}
-                        {post.destination_site_note && (
-                            <Fact
-                                label="Delivery"
-                                value={post.destination_site_note}
-                            />
-                        )}
-                    </dl>
+                    {hasSiteNotes && (
+                        <dl className="divide-y divide-border/50">
+                            {post.origin_site_note && (
+                                <Fact
+                                    label="Pickup"
+                                    value={post.origin_site_note}
+                                />
+                            )}
+                            {post.destination_site_note && (
+                                <Fact
+                                    label="Delivery"
+                                    value={post.destination_site_note}
+                                />
+                            )}
+                        </dl>
+                    )}
+                    {hasRouteMap && (
+                        <CollapsibleRouteMap
+                            fromLat={fromLat}
+                            fromLng={fromLng}
+                            toLat={toLat}
+                            toLng={toLng}
+                            fromName={post.origin?.name}
+                            toName={post.destination?.name}
+                            routeSnapshot={post.route_snapshot}
+                        />
+                    )}
                 </section>
             )}
         </section>

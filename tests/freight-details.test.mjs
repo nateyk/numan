@@ -110,7 +110,7 @@ test('handles missing data without exposing invalid values or an unusable map', 
     assert.ok(!/undefined|Invalid Date|NaN|Show route map/.test(html));
 });
 
-test('offers a collapsed inline map inside the route panel', () => {
+test('offers a collapsed inline map below the pickup and delivery notes', () => {
     const html = renderToStaticMarkup(
         React.createElement(FreightDetailsCard, { post }),
     );
@@ -119,14 +119,24 @@ test('offers a collapsed inline map inside the route panel', () => {
         html,
         /aria-haspopup="dialog"|Expanded freight route map/,
     );
-    const routeSection = html.slice(
-        html.indexOf('<section aria-labelledby="freight-route-heading"'),
-        html.indexOf(
-            '</section>',
-            html.indexOf('<section aria-labelledby="freight-route-heading"'),
-        ),
+    const notesSection = html.match(
+        /<section aria-labelledby="freight-site-notes-heading"[^>]*>(.*?)<\/section>/,
+    )?.[1];
+    assert.ok(notesSection);
+    assert.match(notesSection, /<\/dl>.*Show route map/);
+});
+
+test('offers the route map when the listing has no site notes', () => {
+    const html = renderToStaticMarkup(
+        React.createElement(FreightDetailsCard, {
+            post: {
+                ...post,
+                origin_site_note: null,
+                destination_site_note: null,
+            },
+        }),
     );
-    assert.match(routeSection, /<\/dl>.*Show route map/);
+    assert.match(html, /Pickup &amp; delivery notes.*Show route map/);
 });
 
 test('keeps pickup and delivery notes separate from the cargo and route panels', () => {
