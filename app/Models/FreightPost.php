@@ -161,6 +161,17 @@ class FreightPost extends Model
     }
 
     /**
+     * Use creation time for drafts and older posts without a publication date.
+     *
+     * @param  Builder<FreightPost>  $query
+     */
+    public function scopeLatestListingFirst(Builder $query): Builder
+    {
+        return $query->orderByRaw('COALESCE(freight_posts.published_at, freight_posts.created_at) DESC')
+            ->orderByDesc('freight_posts.id');
+    }
+
+    /**
      * Posts that are publicly visible.
      *
      * This is a LOCAL scope, deliberately not a global scope: the owner and

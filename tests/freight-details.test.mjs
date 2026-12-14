@@ -17,6 +17,26 @@ after(() => server.close());
 const { default: FreightDetailsCard } = await server.ssrLoadModule(
     '/resources/js/components/freight/freight-details-card.tsx',
 );
+const { freightPostingAge } = await server.ssrLoadModule(
+    '/resources/js/lib/freight-dates.ts',
+);
+
+test('marks freight as new for 24 hours and highlights listings older than 70 days', () => {
+    const now = Date.parse('2026-12-14T12:00:00Z');
+    const age = (published_at) => freightPostingAge({ published_at }, now);
+
+    assert.equal(age('2026-12-13T12:00:01Z').isNew, true);
+    assert.equal(age('2026-12-13T12:00:00Z').isNew, false);
+    assert.equal(age('2026-10-05T12:00:00Z').isOlder, false);
+    assert.equal(age('2026-10-05T11:59:59Z').isOlder, true);
+    assert.equal(age('2026-09-30T12:00:00Z').days, 75);
+    assert.equal(age('2026-12-14T12:00:01Z'), null);
+    assert.equal(age('invalid'), null);
+    assert.equal(
+        freightPostingAge({ created_at: '2026-12-14T11:00:00Z' }, now).isNew,
+        false,
+    );
+});
 
 const post = {
     status: 'active',

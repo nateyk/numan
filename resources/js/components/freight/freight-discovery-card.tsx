@@ -5,7 +5,12 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { formatFreightDate, freightLifecycleLabel } from '@/lib/freight-dates';
+import {
+    formatFreightDate,
+    freightLifecycleLabel,
+    freightPostingAge,
+    freightPublicationLabel,
+} from '@/lib/freight-dates';
 import { freightRoute } from '@/lib/freight-route';
 import { Link } from '@inertiajs/react';
 
@@ -111,6 +116,7 @@ export default function FreightDiscoveryCard({
         interest?.status === 'rejected' || interest?.status === 'withdrawn';
     const status =
         interest?.status ?? (post.is_own_post ? 'Your Post' : 'Active');
+    const age = freightPostingAge(post);
 
     return (
         <Card
@@ -134,13 +140,20 @@ export default function FreightDiscoveryCard({
                             </p>
                         )}
                     </div>
-                    <Badge
-                        variant={terminalInterest ? 'destructive' : 'outline'}
-                        className="shrink-0 rounded-md font-medium capitalize"
-                        aria-label={`Status: ${status}`}
-                    >
-                        {status}
-                    </Badge>
+                    <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                        {age?.isNew && (
+                            <Badge className="rounded-md">New</Badge>
+                        )}
+                        <Badge
+                            variant={
+                                terminalInterest ? 'destructive' : 'outline'
+                            }
+                            className="rounded-md font-medium capitalize"
+                            aria-label={`Status: ${status}`}
+                        >
+                            {status}
+                        </Badge>
+                    </div>
                 </div>
 
                 <dl
@@ -154,10 +167,20 @@ export default function FreightDiscoveryCard({
                     <Fact label="Pickup" value={pickupLabel} />
                 </dl>
 
-                {post.expires_on && (
-                    <p className="text-xs leading-5 text-muted-foreground">
-                        {freightLifecycleLabel(post)}
-                    </p>
+                {(age || post.expires_on) && (
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs leading-5 text-muted-foreground">
+                        {age?.isOlder ? (
+                            <span className="rounded bg-amber-50 px-1.5 font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                                {post.published_at ? 'Posted' : 'Created'}{' '}
+                                {age.days} days ago
+                            </span>
+                        ) : age ? (
+                            <span>{freightPublicationLabel(post)}</span>
+                        ) : null}
+                        {post.expires_on && (
+                            <span>{freightLifecycleLabel(post)}</span>
+                        )}
+                    </div>
                 )}
             </div>
             <div className="flex flex-wrap gap-2 border-t border-border/70 p-2 sm:px-4">

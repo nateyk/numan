@@ -6,6 +6,7 @@ use App\Models\FreightPost;
 use App\Models\User;
 use App\Services\WorkspaceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
@@ -114,6 +115,61 @@ it('exposes a clear end-of-window label to the consignor', function () {
     $this->actingAs($owner)->get('/my-freight')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('freight/index')
         ->where('posts.data.0.expires_on', now()->addDays(4)->toDateString())
+        ->etc());
+});
+
+it('keeps recent listings first and loads only the owner list data', function () {
+    $owner = lifecycleConsignor();
+    $draft = FreightPost::factory()->for($owner)->draft()->create(['created_at' => now()->subDay()]);
+    $recent = FreightPost::factory()->for($owner)->active()->create([
+        'created_at' => now()->subDays(7),
+        'published_at' => now()->subHour(),
+        'item_name' => 'Seasonal coffee',
+        'origin_site_note' => 'Detail-only note',
+        'hidden_at' => now(),
+    ]);
+    $arrived = FreightPost::factory()->for($owner)->create([
+        'status' => FreightPostStatus::Closed->value,
+        'published_at' => now()->subDays(5),
+        'arrived_at' => now()->subDay(),
+    ]);
+    FreightPost::factory()->active()->create();
+
+    $this->actingAs($owner);
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        $response = $this->get('/my-freight')->assertOk();
+        $queries = collect(DB::getQueryLog())->pluck('query');
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    $response->assertInertia(fn (Assert $page) => $page
+        ->component('freight/index')
+        ->where('posts.total', 3)
+        ->where('posts.data.0.ulid', $recent->ulid)
+        ->where('posts.data.1.ulid', $draft->ulid)
+        ->where('counts.closed', 1)
+        ->where('counts.arrived', 1)
+        ->where('counts.expired', 0)
+        ->where('hiddenCount', 1)
+        ->missing('posts.data.0.origin_site_note')
+        ->missing('posts.data.0.route_snapshot')
+        ->etc());
+    expect($queries->filter(fn (string $sql) => str_contains($sql, 'freight_post_routes')))->toBeEmpty();
+    expect($queries->filter(fn (string $sql) => str_contains($sql, 'post_count')))->toHaveCount(1);
+
+    $this->get('/my-freight?status=arrived')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('posts.total', 1)
+        ->where('posts.data.0.ulid', $arrived->ulid)
+        ->etc());
+    $this->get('/my-freight?search=Seasonal%20coffee')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('posts.total', 1)
+        ->where('posts.data.0.ulid', $recent->ulid)
+        ->where('counts.all', 3)
         ->etc());
 });
 
