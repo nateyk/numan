@@ -23,45 +23,58 @@ class FreightPostController extends Controller
     {
         Gate::authorize('viewAny', FreightPost::class);
 
-        $status = $request->query('status', 'all');
-        $search = $request->query('search');
+        $status = $request->query('status');
+        $statuses = FreightPostStatus::values();
+        if ($status !== 'arrived' && ! in_array($status, $statuses, true)) {
+            $status = 'all';
+        }
 
-        $query = FreightPost::query()
-            ->ownedBy($request->user())
-            ->with(['originLocation', 'destinationLocation', 'cargoType', 'truckType', 'routeSnapshot'])
+        $rawSearch = $request->query('search');
+        $search = is_string($rawSearch) ? mb_substr(trim($rawSearch), 0, 120) : '';
+        $base = FreightPost::ownedBy($request->user());
+
+        $query = (clone $base)
+            ->select([
+                'id', 'ulid', 'status', 'item_name',
+                'origin_location_id', 'destination_location_id', 'cargo_type_id', 'required_truck_type_id',
+                'pickup_date', 'pickup_date_flexibility_days', 'created_at', 'published_at',
+                'closed_at', 'arrived_at', 'closure_reason', 'hidden_at',
+            ])
+            ->with(['originLocation:id,name,region_name', 'destinationLocation:id,name,region_name', 'cargoType:id,name', 'truckType:id,name'])
             ->withCount('interests')
-            ->latest();
+            ->latestListingFirst();
 
         if ($status === 'arrived') {
             $query->whereNotNull('arrived_at');
-        } elseif ($status !== 'all' && in_array($status, FreightPostStatus::values(), true)) {
+        } elseif ($status !== 'all') {
             $query->where('status', $status);
         }
 
-        if ($search) {
+        if ($search !== '') {
             $query->where(function ($q) use ($search): void {
                 $q->where('cargo_description', 'like', "%{$search}%")
+                    ->orWhere('item_name', 'like', "%{$search}%")
                     ->orWhere('ulid', 'like', "%{$search}%")
                     ->orWhereHas('originLocation', fn ($oq) => $oq->where('name', 'like', "%{$search}%"))
                     ->orWhereHas('destinationLocation', fn ($dq) => $dq->where('name', 'like', "%{$search}%"));
             });
         }
 
-        $posts = $query->paginate(12)->withQueryString();
-        $posts->getCollection()->each(fn (FreightPost $post) => $post->append('expires_on'));
+        $statusTotals = $base->toBase()
+            ->select('status')
+            ->selectRaw('COUNT(*) AS post_count, COUNT(arrived_at) AS arrived_count, COUNT(hidden_at) AS hidden_count')
+            ->groupBy('status')
+            ->get()
+            ->keyBy('status');
 
-        $base = FreightPost::ownedBy($request->user());
-        $counts = [
-            'all' => (clone $base)->count(),
-            'draft' => (clone $base)->where('status', FreightPostStatus::Draft->value)->count(),
-            'submitted' => (clone $base)->where('status', FreightPostStatus::Submitted->value)->count(),
-            'under_review' => (clone $base)->where('status', FreightPostStatus::UnderReview->value)->count(),
-            'active' => (clone $base)->where('status', FreightPostStatus::Active->value)->count(),
-            'closed' => (clone $base)->where('status', FreightPostStatus::Closed->value)->count(),
-            'arrived' => (clone $base)->whereNotNull('arrived_at')->count(),
-            'expired' => (clone $base)->where('status', FreightPostStatus::Expired->value)->count(),
-            'rejected' => (clone $base)->where('status', FreightPostStatus::Rejected->value)->count(),
-        ];
+        $counts = ['all' => (int) $statusTotals->sum('post_count'), 'arrived' => (int) $statusTotals->sum('arrived_count')];
+        foreach ($statuses as $freightStatus) {
+            $counts[$freightStatus] = (int) ($statusTotals->get($freightStatus)->post_count ?? 0);
+        }
+
+        // Without a search, the status totals already cover the current filter.
+        $posts = $query->paginate(12, total: $search === '' ? $counts[$status] : null)->withQueryString();
+        $posts->getCollection()->each(fn (FreightPost $post) => $post->append('expires_on'));
 
         return Inertia::render('freight/index', [
             'posts' => $posts,
@@ -69,7 +82,7 @@ class FreightPostController extends Controller
             'counts' => $counts,
             // Hidden posts stay listed here for the owner; only public
             // visibility is withdrawn.
-            'hiddenCount' => (clone $base)->hidden()->count(),
+            'hiddenCount' => (int) $statusTotals->sum('hidden_count'),
             // Free-plan quota, so the UI can explain the limit before the
             // user fires a create request the policy would reject.
             'canPost' => Gate::allows('create', FreightPost::class),

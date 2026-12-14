@@ -52,6 +52,7 @@ class FreightBrowserAcceptanceSeeder extends Seeder
 
         $contact = FreightPost::factory()->for($consignor)->active()->create([
             ...$common,
+            'published_at' => now()->subHours(2),
             'item_name' => 'Browser contact freight',
             'actual_weight' => '400',
             'weight_unit' => 'quintal',
@@ -79,6 +80,8 @@ class FreightBrowserAcceptanceSeeder extends Seeder
 
         $cancel = FreightPost::factory()->for($consignor)->active()->create([
             ...$common,
+            'created_at' => now()->subDays(76),
+            'published_at' => now()->subDays(75),
             'item_name' => 'Browser cancellation freight',
             'origin_location_id' => $addis->id,
             'destination_location_id' => $hawassa->id,

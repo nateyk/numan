@@ -221,6 +221,13 @@ def desktop_owner_flow(browser, fixtures):
     page = context.new_page()
     try:
         sign_in(page, fixtures["consignor_email"])
+        page.goto(f"{BASE_URL}/freight")
+        cards = page.locator('[data-test="freight-discovery-card"]')
+        expect(cards.first.locator(f'a[href="/freight/{fixtures["contact_ulid"]}"]')).to_be_visible()
+        expect(cards.first.get_by_text("New", exact=True)).to_be_visible()
+        older_card = cards.filter(has=page.locator(f'a[href="/freight/{fixtures["cancel_ulid"]}"]'))
+        expect(older_card.get_by_text("Posted 75 days ago", exact=True)).to_be_visible()
+
         page.goto(f"{BASE_URL}/my-freight")
         expect(page).to_have_url(re.compile(r"/my-freight"))
         contact = owner_row(page, fixtures["contact_ulid"])
@@ -228,6 +235,9 @@ def desktop_owner_flow(browser, fixtures):
         expect(contact).to_contain_text("Posted")
         expect(contact).to_contain_text("Expires")
         expect(page.get_by_text("Pickup / closes", exact=True)).to_be_visible()
+        assert page.locator('[data-slot="table-container"]').evaluate(
+            "table => table.scrollWidth <= table.clientWidth + 2"
+        ), "My Freight table introduces horizontal scrolling"
         expect(contact).not_to_contain_text("Browser Test Transporter")
         page.screenshot(path=str(EVIDENCE / "desktop-owner-before.png"), full_page=True)
 

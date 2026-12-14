@@ -52,9 +52,7 @@ interface Props {
     userInterestMap?: Record<number, { id: number; status: string }>;
     marketplaceEntitlement?: {
         can_post: boolean;
-        can_interest: boolean;
-        remaining_posts: number;
-        plan: { slug: string; name: string };
+        plan: { name: string };
     } | null;
 }
 

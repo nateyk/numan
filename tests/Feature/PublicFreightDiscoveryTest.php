@@ -307,12 +307,18 @@ it('sorts latest freight by publication date rather than the later pickup date',
     $recent = FreightPost::factory()->active()->create([
         'pickup_date' => now()->addDay()->toDateString(),
         'published_at' => now()->subHour(),
+        'created_at' => now()->subDays(10),
+    ]);
+    $legacy = FreightPost::factory()->active()->create([
+        'published_at' => null,
+        'created_at' => now()->subDays(2),
     ]);
 
-    $this->get('/freight?sort=latest')->assertOk()->assertInertia(fn ($page) => $page
+    $this->get('/freight')->assertOk()->assertInertia(fn ($page) => $page
         ->component('discover/index')
         ->where('freight.data.0.ulid', $recent->ulid)
-        ->where('freight.data.1.ulid', $old->ulid)
+        ->where('freight.data.1.ulid', $legacy->ulid)
+        ->where('freight.data.2.ulid', $old->ulid)
         ->etc());
 });
 

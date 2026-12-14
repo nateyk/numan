@@ -59,7 +59,6 @@ import {
     Pencil,
     Search,
     Trash2,
-    Truck,
     Users,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -76,7 +75,6 @@ interface Freight {
     destination?: { name: string; region_name: string } | null;
     origin_location?: { name: string; region_name: string } | null;
     destination_location?: { name: string; region_name: string } | null;
-    cargo_description: string | null;
     item_name: string | null;
     cargoType?: { name: string } | null;
     cargo_type?: { name: string } | null;
@@ -89,7 +87,6 @@ interface Freight {
     closed_at?: string | null;
     closure_reason?: string | null;
     arrived_at?: string | null;
-    completion_score: number;
     interests_count?: number | null;
     hidden_at?: string | null;
 }
@@ -460,20 +457,26 @@ export default function FreightIndex({
                     </div>
                 </div>
 
-                {/* Desktop Table — hidden on mobile */}
-                <Card className="hidden md:block">
+                <Card className="hidden min-w-0 py-0 lg:block">
                     <CardContent className="p-0">
                         <div className="overflow-x-auto">
-                            <Table>
+                            <Table className="table-fixed">
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>Route</TableHead>
-                                        <TableHead>Cargo</TableHead>
-                                        <TableHead>Truck</TableHead>
-                                        <TableHead>Pickup / closes</TableHead>
+                                        <TableHead className="w-[33%]">
+                                            Route
+                                        </TableHead>
+                                        <TableHead className="w-[23%]">
+                                            Cargo / truck
+                                        </TableHead>
+                                        <TableHead className="w-[23%]">
+                                            Pickup / closes
+                                        </TableHead>
                                         <TableHead>Status</TableHead>
-                                        <TableHead className="text-right">
-                                            Actions
+                                        <TableHead className="w-12 text-right">
+                                            <span className="sr-only">
+                                                Actions
+                                            </span>
                                         </TableHead>
                                     </TableRow>
                                 </TableHeader>
@@ -481,7 +484,7 @@ export default function FreightIndex({
                                     {posts.data.length === 0 ? (
                                         <TableRow>
                                             <TableCell
-                                                colSpan={6}
+                                                colSpan={5}
                                                 className="h-24 text-center"
                                             >
                                                 <div className="flex flex-col items-center gap-2 py-6">
@@ -530,72 +533,92 @@ export default function FreightIndex({
                                                 (p.interests_count ?? 0) ===
                                                     0 &&
                                                 !p.arrived_at;
+                                            const route = routeLabel(p);
+                                            const detailsUrl = isDraft
+                                                ? `/my-freight/${p.ulid}/route`
+                                                : `/freight/${p.ulid}`;
+                                            const regions = [
+                                                origin?.region_name,
+                                                destination?.region_name,
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' → ');
+                                            const cargo =
+                                                p.item_name?.trim() ||
+                                                cargoType?.name ||
+                                                'General';
+                                            const truck =
+                                                truckType?.name ?? 'Any truck';
+                                            const cargoAndTruck =
+                                                cargoType?.name &&
+                                                cargoType.name !== cargo
+                                                    ? `${cargoType.name} · ${truck}`
+                                                    : truck;
+                                            const hasLifecycleDate =
+                                                p.expires_on ||
+                                                p.closed_at ||
+                                                p.arrived_at ||
+                                                p.status === 'closed';
+
                                             return (
-                                                <TableRow key={p.ulid}>
-                                                    <TableCell>
-                                                        <div className="flex items-center gap-2 font-medium">
-                                                            <MapPin className="size-4 text-primary" />
-                                                            <span>
-                                                                {origin?.name ??
-                                                                    '—'}
-                                                            </span>
-                                                            <ArrowRight className="size-3 text-muted-foreground" />
-                                                            <span>
-                                                                {destination?.name ??
-                                                                    '—'}
-                                                            </span>
-                                                        </div>
+                                                <TableRow
+                                                    key={p.ulid}
+                                                    className="[&>td]:py-1.5"
+                                                >
+                                                    <TableCell className="whitespace-normal">
+                                                        <Link
+                                                            href={detailsUrl}
+                                                            aria-label={`View ${route}`}
+                                                            title={
+                                                                regions
+                                                                    ? `${route} · ${regions}`
+                                                                    : route
+                                                            }
+                                                            className="inline-block max-w-full truncate rounded-sm align-top font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                                                        >
+                                                            {route}
+                                                        </Link>
                                                         <div className="text-xs text-muted-foreground">
-                                                            {origin?.region_name ??
-                                                                ''}{' '}
-                                                            →{' '}
-                                                            {destination?.region_name ??
-                                                                ''}{' '}
-                                                            •{' '}
-                                                            {p.ulid.slice(0, 8)}
-                                                            {' · '}
+                                                            {p.ulid.slice(0, 8)}{' '}
+                                                            ·{' '}
                                                             {freightPublicationLabel(
                                                                 p,
                                                             )}
                                                         </div>
                                                     </TableCell>
                                                     <TableCell>
-                                                        <div className="flex items-center gap-2">
-                                                            <Package className="size-4 text-muted-foreground" />
-                                                            <span className="font-medium">
-                                                                {cargoType?.name ??
-                                                                    'General'}
-                                                            </span>
+                                                        <div
+                                                            className="truncate font-medium"
+                                                            title={cargo}
+                                                        >
+                                                            {cargo}
                                                         </div>
-                                                        <div className="max-w-[160px] truncate text-xs text-muted-foreground">
-                                                            {p.item_name ?? '—'}
-                                                        </div>
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        <div className="flex items-center gap-1 text-sm">
-                                                            <Truck className="size-4 text-muted-foreground" />{' '}
-                                                            {truckType?.name ??
-                                                                'Any'}
+                                                        <div
+                                                            className="truncate text-xs text-muted-foreground"
+                                                            title={
+                                                                cargoAndTruck
+                                                            }
+                                                        >
+                                                            {cargoAndTruck}
                                                         </div>
                                                     </TableCell>
-                                                    <TableCell>
-                                                        <div className="flex items-center gap-1 text-sm">
-                                                            <Calendar className="size-4 text-muted-foreground" />{' '}
-                                                            {formatFreightDate(
-                                                                p.pickup_date,
-                                                            )}
-                                                        </div>
-                                                        <div className="text-xs text-muted-foreground">
-                                                            {freightLifecycleLabel(
-                                                                p,
-                                                            )}
-                                                        </div>
+                                                    <TableCell className="whitespace-normal">
+                                                        {formatFreightDate(
+                                                            p.pickup_date,
+                                                        )}
+                                                        {hasLifecycleDate && (
+                                                            <div className="text-xs text-muted-foreground">
+                                                                {freightLifecycleLabel(
+                                                                    p,
+                                                                )}
+                                                            </div>
+                                                        )}
                                                     </TableCell>
-                                                    <TableCell>
+                                                    <TableCell className="whitespace-normal">
                                                         <div className="flex flex-wrap items-center gap-1">
                                                             <Badge
                                                                 variant="secondary"
-                                                                className={`${statusColor(p.arrived_at ? 'arrived' : p.status)} capitalize`}
+                                                                className={`${statusColor(p.arrived_at ? 'arrived' : p.status)} h-auto max-w-full whitespace-normal capitalize`}
                                                             >
                                                                 {p.arrived_at
                                                                     ? 'Arrived'
@@ -612,32 +635,13 @@ export default function FreightIndex({
                                                                     variant="outline"
                                                                     className="border-amber-400 text-[10px] font-bold text-amber-700 dark:border-amber-700 dark:text-amber-400"
                                                                 >
-                                                                    Hidden —
-                                                                    subscribe to
-                                                                    restore
+                                                                    Hidden
                                                                 </Badge>
                                                             )}
                                                         </div>
                                                     </TableCell>
                                                     <TableCell className="text-right">
-                                                        <div className="flex items-center justify-end gap-1">
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="icon"
-                                                                className="size-9"
-                                                                asChild
-                                                            >
-                                                                <Link
-                                                                    aria-label={`View ${routeLabel(p)}`}
-                                                                    href={
-                                                                        isDraft
-                                                                            ? `/my-freight/${p.ulid}/route`
-                                                                            : `/freight/${p.ulid}`
-                                                                    }
-                                                                >
-                                                                    <Eye className="size-4" />
-                                                                </Link>
-                                                            </Button>
+                                                        <div className="flex justify-end">
                                                             <DropdownMenu>
                                                                 <DropdownMenuTrigger
                                                                     asChild
@@ -646,7 +650,7 @@ export default function FreightIndex({
                                                                         variant="ghost"
                                                                         size="icon"
                                                                         className="size-9"
-                                                                        aria-label={`More actions for ${routeLabel(p)}`}
+                                                                        aria-label={`More actions for ${route}`}
                                                                     >
                                                                         <MoreHorizontal className="size-4" />
                                                                     </Button>
@@ -660,9 +664,7 @@ export default function FreightIndex({
                                                                     >
                                                                         <Link
                                                                             href={
-                                                                                isDraft
-                                                                                    ? `/my-freight/${p.ulid}/route`
-                                                                                    : `/freight/${p.ulid}`
+                                                                                detailsUrl
                                                                             }
                                                                             className="cursor-pointer"
                                                                         >
@@ -775,8 +777,7 @@ export default function FreightIndex({
                     </CardContent>
                 </Card>
 
-                {/* Mobile Cards — visible on mobile only */}
-                <div className="grid gap-3 md:hidden">
+                <div className="grid gap-3 lg:hidden">
                     {posts.data.length === 0 ? (
                         <Card className="border-dashed">
                             <CardContent className="flex flex-col items-center gap-3 py-8 text-center">

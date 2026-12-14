@@ -60,6 +60,24 @@ export function freightPublicationLabel(post: FreightLifecycleDates): string {
         : `Created ${formatPostedDate(post.created_at)}`;
 }
 
+export function freightPostingAge(
+    post: Pick<FreightLifecycleDates, 'published_at' | 'created_at'>,
+    now = Date.now(),
+) {
+    const timestamp = post.published_at ?? post.created_at;
+    if (!timestamp) return null;
+
+    const elapsed = now - Date.parse(timestamp);
+    if (!Number.isFinite(elapsed) || elapsed < 0) return null;
+
+    const elapsedDays = elapsed / (24 * 60 * 60 * 1000);
+    return {
+        isNew: Boolean(post.published_at) && elapsedDays < 1,
+        isOlder: elapsedDays > 70,
+        days: Math.floor(elapsedDays),
+    };
+}
+
 /** A closed or delivered load no longer has an upcoming listing expiry. */
 export function freightLifecycleLabel(post: FreightLifecycleDates): string {
     if (post.arrived_at) {

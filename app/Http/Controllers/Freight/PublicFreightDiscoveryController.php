@@ -33,7 +33,11 @@ class PublicFreightDiscoveryController extends Controller
     {
         // No search, count, page links, or freight JSON reaches a viewer whose
         // paid access has expired. Anonymous visitors are rejected at the route.
-        if (! app(MarketplaceEntitlementService::class)->canBrowseFreight($request->user()?->currentWorkspace)) {
+        $user = $request->user();
+        $workspace = $user?->currentWorkspace;
+        $entitlements = app(MarketplaceEntitlementService::class);
+
+        if (! $entitlements->canBrowseFreight($workspace)) {
             return Inertia::render('discover/subscription-required');
         }
 
@@ -130,23 +134,18 @@ class PublicFreightDiscoveryController extends Controller
             });
 
         // Apply sorting. The distance options order by the real route
-        // snapshot: the menu promises kilometres, so the query must deliver
-        // them — both used to fall through to the default pickup-date order.
+        // snapshot, and every sort ends with a stable pagination tie-breaker.
         match ($sort) {
             'distance_asc' => $this->orderByDistance($query, 'asc'),
             'distance_desc' => $this->orderByDistance($query, 'desc'),
-            'pickup_asc' => $query->orderBy('pickup_date', 'asc')->orderBy('created_at', 'asc'),
-            default => $query->orderByDesc('published_at')->orderByDesc('created_at'),
+            'pickup_asc' => $query->orderBy('pickup_date', 'asc')->orderBy('created_at', 'asc')->orderByDesc('freight_posts.id'),
+            default => $query->latestListingFirst(),
         };
 
-        // A unique tie-breaker prevents identical timestamps or distances
-        // from moving rows between pages.
-        $posts = $query->orderByDesc('freight_posts.id')->paginate(12)->withQueryString();
+        $posts = $query->paginate(12)->withQueryString();
 
-        // For current user, map freight_post_id => interest {id, status} to show on cards
         $userInterestMap = [];
-        $user = $request->user();
-        if ($user) {
+        if ($user && config('marketplace.interests_enabled')) {
             $ids = $posts->getCollection()->pluck('id')->toArray();
             if (! empty($ids)) {
                 $userInterests = FreightInterest::where('user_id', $user->id)
@@ -159,13 +158,10 @@ class PublicFreightDiscoveryController extends Controller
         }
 
         $marketplaceEntitlement = null;
-        if ($user && $user->currentWorkspace) {
-            $service = app(MarketplaceEntitlementService::class);
+        if ($workspace) {
             $marketplaceEntitlement = [
-                'can_post' => $service->canCreateFreightPost($user->currentWorkspace),
-                'can_interest' => $service->canExpressInterest($user->currentWorkspace),
-                'remaining_posts' => $service->remainingActivePosts($user->currentWorkspace),
-                'plan' => $service->getPlanForWorkspace($user->currentWorkspace),
+                'can_post' => $entitlements->canCreateFreightPost($workspace),
+                'plan' => ['name' => $entitlements->getPlanForWorkspace($workspace)['name']],
             ];
         }
 
@@ -184,8 +180,6 @@ class PublicFreightDiscoveryController extends Controller
                 'from' => $posts->firstItem(),
                 'to' => $posts->lastItem(),
             ],
-            'total' => $posts->total(),
-            'links' => $posts->links(),
             'filters' => [
                 'search' => $search,
                 'origin' => $request->query('origin'),
@@ -357,7 +351,8 @@ class PublicFreightDiscoveryController extends Controller
 
         $query->orderByRaw("({$distance}) is null asc")
             ->orderByRaw("({$distance}) {$direction}")
-            ->orderByDesc('freight_posts.created_at');
+            ->orderByDesc('freight_posts.created_at')
+            ->orderByDesc('freight_posts.id');
     }
 
     /**
