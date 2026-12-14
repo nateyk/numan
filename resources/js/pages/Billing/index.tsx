@@ -79,8 +79,6 @@ interface BillingIndexProps {
     workspace: BillingWorkspace;
     subscription: Subscription | null;
     upcoming_invoice: UpcomingInvoice | null;
-    // Stripe resource usage is no longer displayed; marketplaceUsage is shown instead.
-    usage?: Record<string, UsageMetric>;
     marketplaceUsage?: Record<string, UsageMetric>;
     marketplacePlan?: { slug: string; name: string };
     marketplaceAccess?: {

@@ -94,7 +94,6 @@ class BillingController extends Controller
 
                 return null;
             }),
-            'usage' => Inertia::defer(fn () => $workspace->usageOverview()),
             'marketplaceUsage' => Inertia::defer(fn () => $marketplaceEntitlement->usageOverview($workspace)),
             'marketplaceEntitlement' => Inertia::defer(fn () => [
                 'can_post' => $marketplaceEntitlement->canCreateFreightPost($workspace),
