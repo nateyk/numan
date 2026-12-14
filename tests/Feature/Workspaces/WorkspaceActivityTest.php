@@ -44,7 +44,7 @@ it('logs workspace updates explicitly', function () {
         ->first();
 
     $this->assertNotNull($activity);
-    $this->assertEquals('Updated Acme Corp', $activity->properties['attributes']['name']);
+    $this->assertEquals('Updated Acme Corp', $activity->attribute_changes['attributes']['name']);
 });
 
 it('allows workspace admins to view the activity log feed', function () {

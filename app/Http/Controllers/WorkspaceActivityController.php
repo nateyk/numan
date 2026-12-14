@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Models\Workspace;
+use App\Services\ActivityLogPayload;
 use App\Services\ActivityPropertyScrubber;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -89,7 +90,7 @@ class WorkspaceActivityController extends Controller
             // history and a workspace member is not an administrator: whatever
             // an earlier bug put in a properties bag must not reach their
             // browser now.
-            'properties' => $this->scrubber->scrub($a->properties->toArray())[0],
+            'properties' => $this->scrubber->scrub(ActivityLogPayload::properties($a))[0],
             'created_at' => $a->created_at?->toISOString(),
         ]);
 
