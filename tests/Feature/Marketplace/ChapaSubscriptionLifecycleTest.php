@@ -13,6 +13,7 @@ use Database\Seeders\MarketplacePlanSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
@@ -96,6 +97,38 @@ it('fulfills once from the provider callback with no authenticated browser sessi
         ->and(MarketplaceSubscription::where('workspace_id', $workspace->id)->count())->toBe(1)
         ->and(MarketplacePaymentReceipt::where('transaction_id', $transaction->id)->count())->toBe(1)
         ->and($transaction->fresh()->receipt)->not->toBeNull();
+});
+
+it('loads billing and its deferred data after a verified Chapa browser return', function () {
+    $this->withoutExceptionHandling();
+
+    [$user, $workspace, $transaction] = subscriptionChapaAttempt('NF-billing-browser-return');
+    fakeSuccessfulChapaSubscription($transaction->tx_ref);
+
+    $this->actingAs($user)->get(route('chapa.callback', ['tx_ref' => $transaction->tx_ref]))
+        ->assertRedirect(route('billing.index'))
+        ->assertSessionHas('success', 'Payment verified — your subscription is active.');
+
+    $receipt = MarketplacePaymentReceipt::where('transaction_id', $transaction->id)->sole();
+
+    $this->actingAs($user->fresh())->get(route('billing.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Billing/index')
+            ->where('workspace.plan', 'Standard')
+            ->where('marketplaceAccess.status', 'active')
+            ->where('marketplacePlan.slug', 'standard')
+            ->where('marketplaceInvoices.0.id', $receipt->invoice_number)
+            ->loadDeferredProps(fn (Assert $reload) => $reload
+                ->has('marketplaceUsage.active_freight_posts')
+                ->has('invoices')
+                ->missing('usage')
+                ->etc())
+            ->etc());
+
+    expect($transaction->fresh()->status)->toBe('verified')
+        ->and(MarketplaceSubscription::where('workspace_id', $workspace->id)->count())->toBe(1)
+        ->and(MarketplacePaymentReceipt::where('transaction_id', $transaction->id)->count())->toBe(1);
 });
 
 it('does not activate an unpaid subscription just because a public callback arrived', function () {
