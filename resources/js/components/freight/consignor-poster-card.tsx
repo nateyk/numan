@@ -107,7 +107,7 @@ function ContactBlock({
     const isGuest = !page.props.auth?.user;
 
     if (revealedContacts) {
-        return <ContactChannels contact={revealedContacts} variant="full" />;
+        return <ContactChannels contact={revealedContacts} variant="grouped" />;
     }
 
     if (isOwnPost) {
@@ -261,22 +261,21 @@ export default function ConsignorPosterCard({
     const identityVisible = isOwnPost || owner !== null;
 
     return (
-        <Card className="gap-0 py-4">
-            <CardHeader className="px-4 pb-4">
-                <CardTitle className="flex items-center gap-2 text-base">
-                    {identityVisible ? (
-                        <User className="size-4" />
-                    ) : (
-                        <Lock className="size-4" />
-                    )}{' '}
-                    Consignor Poster
+        <Card className="gap-0 py-3 shadow-none">
+            <CardHeader className="px-4">
+                <CardTitle className="flex items-center gap-2 border-b pb-2 text-sm leading-5">
+                    <User
+                        className="size-4 text-muted-foreground"
+                        aria-hidden="true"
+                    />
+                    <h2>Consignor</h2>
                 </CardTitle>
             </CardHeader>
 
-            <CardContent className="space-y-4 px-4">
+            <CardContent className="space-y-3 px-4 pt-3">
                 {identityVisible ? (
                     <div className="flex items-center gap-3">
-                        <Avatar className="size-11">
+                        <Avatar className="size-10">
                             {/* No avatar_url: the resource does not send one. The page
                                 used to request it and render a broken image beside a
                                 blank name. */}
@@ -285,44 +284,28 @@ export default function ConsignorPosterCard({
                             </AvatarFallback>
                         </Avatar>
                         <div className="min-w-0">
-                            <p className="truncate text-sm leading-tight font-semibold">
+                            <p className="text-sm leading-tight font-semibold wrap-anywhere">
                                 {owner?.display_name ?? 'Consignor'}
                             </p>
                             {owner && <VerificationBadge owner={owner} />}
                         </div>
                     </div>
                 ) : (
-                    <div className="flex items-center gap-3">
-                        <Avatar className="size-12">
-                            <AvatarFallback
-                                aria-hidden="true"
-                                className="blur-[2px] select-none"
-                            >
-                                ?
-                            </AvatarFallback>
-                        </Avatar>
-                        <div
-                            className="min-w-0 flex-1 space-y-2"
-                            aria-hidden="true"
-                        >
-                            <div className="h-3.5 w-28 rounded bg-foreground/20 blur-[4px]" />
-                            <div className="h-3 w-40 rounded bg-foreground/10 blur-[4px]" />
-                        </div>
+                    <div className="flex items-start gap-2 rounded-md bg-muted/60 p-3">
                         <Lock
-                            className="size-4 shrink-0 text-muted-foreground"
+                            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                             aria-hidden="true"
                         />
-                        <span className="sr-only">
-                            Consignor identity is locked.
-                        </span>
+                        <div className="space-y-1">
+                            <p className="text-sm font-medium">
+                                Contact details locked
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                                The consignor’s name and contact details are
+                                shared after a reveal.
+                            </p>
+                        </div>
                     </div>
-                )}
-
-                {!identityVisible && (
-                    <p className="text-xs text-muted-foreground">
-                        Who posted this load stays hidden until you reveal their
-                        contact.
-                    </p>
                 )}
 
                 <ContactBlock

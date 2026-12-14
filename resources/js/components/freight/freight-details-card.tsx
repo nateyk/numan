@@ -5,12 +5,8 @@ import {
     formatDistance,
     formatDuration,
 } from '@/components/freight/format-route';
-import {
-    formatFreightDate,
-    freightLifecycleLabel,
-    freightPublicationLabel,
-} from '@/lib/freight-dates';
-import { CalendarDays, ClipboardList, Package, Route } from 'lucide-react';
+import { formatFreightDate, freightLifecycleLabel } from '@/lib/freight-dates';
+import { ClipboardList, Package, Route } from 'lucide-react';
 
 /**
  * What FreightPostResource sends. Explicit, and only these keys.
@@ -85,9 +81,9 @@ function longitudeOf(place: FreightDetailsPost['origin']): number | null {
 /** One full-width list row per fact; no paired mini-fields within a section. */
 function Fact({ label, value }: { label: string; value: React.ReactNode }) {
     return (
-        <div className="grid min-w-0 grid-cols-[6rem_minmax(0,1fr)] items-baseline gap-x-3 py-1.5 first:pt-0 last:pb-0 sm:grid-cols-[7rem_minmax(0,1fr)]">
+        <div className="grid min-w-0 grid-cols-[5.75rem_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
             <dt className="text-xs leading-5 text-muted-foreground">{label}</dt>
-            <dd className="min-w-0 text-sm leading-5 font-medium break-words whitespace-pre-line">
+            <dd className="min-w-0 text-sm leading-5 font-medium wrap-anywhere whitespace-pre-line">
                 {value}
             </dd>
         </div>
@@ -157,14 +153,14 @@ export default function FreightDetailsCard({
             aria-label="Freight details"
             className="min-w-0 space-y-3 sm:space-y-4"
         >
-            <div className="min-w-0 space-y-4 sm:space-y-5">
+            <div className="grid min-w-0 items-start gap-3 sm:gap-4 md:grid-cols-2">
                 <section
                     aria-labelledby="freight-cargo-heading"
-                    className="min-w-0 space-y-2"
+                    className="min-w-0 rounded-lg border bg-card px-4 py-3"
                 >
                     <h2
                         id="freight-cargo-heading"
-                        className="flex items-center gap-2 border-b border-border pb-1.5 text-sm font-semibold"
+                        className="flex items-center gap-2 border-b border-border pb-2 text-sm font-semibold"
                     >
                         <Package
                             className="size-4 text-muted-foreground"
@@ -177,9 +173,6 @@ export default function FreightDetailsCard({
                             label="Cargo name"
                             value={post.item_name ?? 'Cargo not specified'}
                         />
-                        {itemDescription && (
-                            <Fact label="Description" value={itemDescription} />
-                        )}
                         {post.cargo_type && (
                             <Fact
                                 label="Cargo type"
@@ -219,16 +212,19 @@ export default function FreightDetailsCard({
                                 value={`${post.depreciation_rate}%`}
                             />
                         )}
+                        {itemDescription && (
+                            <Fact label="Description" value={itemDescription} />
+                        )}
                     </dl>
                 </section>
 
                 <section
                     aria-labelledby="freight-route-heading"
-                    className="min-w-0 space-y-2"
+                    className="min-w-0 rounded-lg border bg-card px-4 py-3"
                 >
                     <h2
                         id="freight-route-heading"
-                        className="flex items-center gap-2 border-b border-border pb-1.5 text-sm font-semibold"
+                        className="flex items-center gap-2 border-b border-border pb-2 text-sm font-semibold"
                     >
                         <Route
                             className="size-4 text-muted-foreground"
@@ -256,27 +252,26 @@ export default function FreightDetailsCard({
                             value={freightLifecycleLabel(post)}
                         />
                     </dl>
+                    <CollapsibleRouteMap
+                        fromLat={latitudeOf(post.origin)}
+                        fromLng={longitudeOf(post.origin)}
+                        toLat={latitudeOf(post.destination)}
+                        toLng={longitudeOf(post.destination)}
+                        fromName={post.origin?.name}
+                        toName={post.destination?.name}
+                        routeSnapshot={post.route_snapshot}
+                    />
                 </section>
             </div>
-
-            <CollapsibleRouteMap
-                fromLat={latitudeOf(post.origin)}
-                fromLng={longitudeOf(post.origin)}
-                toLat={latitudeOf(post.destination)}
-                toLng={longitudeOf(post.destination)}
-                fromName={post.origin?.name}
-                toName={post.destination?.name}
-                routeSnapshot={post.route_snapshot}
-            />
 
             {(post.origin_site_note || post.destination_site_note) && (
                 <section
                     aria-labelledby="freight-site-notes-heading"
-                    className="space-y-2 border-t border-border pt-3"
+                    className="rounded-lg border bg-card px-4 py-3"
                 >
                     <h2
                         id="freight-site-notes-heading"
-                        className="flex items-center gap-2 text-sm font-semibold"
+                        className="flex items-center gap-2 border-b border-border pb-2 text-sm font-semibold"
                     >
                         <ClipboardList
                             className="size-4 text-muted-foreground"
@@ -300,14 +295,6 @@ export default function FreightDetailsCard({
                     </dl>
                 </section>
             )}
-
-            <p className="flex items-center gap-2 border-t border-border pt-2 text-xs text-muted-foreground">
-                <CalendarDays
-                    className="size-3.5 shrink-0"
-                    aria-hidden="true"
-                />
-                {freightPublicationLabel(post)}
-            </p>
         </section>
     );
 }

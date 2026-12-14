@@ -101,19 +101,19 @@ function contactEntries(contact: ContactChannelsData): ContactEntry[] {
 
 /**
  * Render only the contact payload released by the reveal endpoint.
- * "full" is for cards/detail views; "compact" keeps tables from growing
- * extra nested cards. No API request or automatic reveal occurs here.
+ * Use grouped rows where the contact card needs one heading per channel.
  */
 export default function ContactChannels({
     contact,
     variant = 'compact',
 }: {
     contact: ContactChannelsData;
-    variant?: 'compact' | 'full';
+    variant?: 'compact' | 'full' | 'grouped';
 }) {
     const [copiedText, copy] = useClipboard();
     const entries = contactEntries(contact);
     const compact = variant === 'compact';
+    const grouped = variant === 'grouped';
 
     if (entries.length === 0) {
         return (
@@ -133,6 +133,123 @@ export default function ContactChannels({
         }
     };
 
+    const renderEntry = (entry: ContactEntry) => {
+        const Icon = entry.Icon;
+        return (
+            <div
+                role="listitem"
+                key={`${entry.kind}-${entry.value}`}
+                className={`flex min-w-0 items-center gap-2.5 ${grouped ? 'py-0.5' : compact ? 'py-2' : 'px-3 py-3'}`}
+            >
+                {!grouped && (
+                    <div
+                        aria-hidden="true"
+                        className={`flex shrink-0 items-center justify-center rounded-md bg-muted/70 ${compact ? 'size-8' : 'size-9'}`}
+                    >
+                        <Icon
+                            className={`size-4 ${entry.kind === 'whatsapp' ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}
+                        />
+                    </div>
+                )}
+                <div className="min-w-0 flex-1">
+                    {!grouped && (
+                        <p className="text-xs text-muted-foreground">
+                            {entry.label}
+                        </p>
+                    )}
+                    <p className="text-sm font-medium wrap-anywhere text-foreground tabular-nums">
+                        {entry.value}
+                    </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                    {entry.href && (
+                        <Button
+                            asChild
+                            variant="outline"
+                            size="sm"
+                            className={
+                                grouped
+                                    ? 'h-10 px-2.5 shadow-none'
+                                    : compact
+                                      ? 'h-8 px-2'
+                                      : 'h-9 px-3'
+                            }
+                        >
+                            <a
+                                href={entry.href}
+                                aria-label={`${entry.action} ${entry.value}`}
+                                {...(entry.kind === 'whatsapp'
+                                    ? {
+                                          target: '_blank',
+                                          rel: 'noopener noreferrer',
+                                      }
+                                    : {})}
+                            >
+                                {entry.action}
+                            </a>
+                        </Button>
+                    )}
+                    {!compact && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className={
+                                grouped ? 'size-10 shrink-0' : 'size-9 shrink-0'
+                            }
+                            aria-label={`Copy ${entry.label.toLowerCase()} ${entry.value}`}
+                            onClick={() => void copyValue(entry)}
+                        >
+                            {copiedText === entry.value ? (
+                                <Check className="size-4 text-emerald-600" />
+                            ) : (
+                                <Copy className="size-4" />
+                            )}
+                        </Button>
+                    )}
+                </div>
+            </div>
+        );
+    };
+
+    if (grouped) {
+        return (
+            <div
+                role="group"
+                aria-label="Shared contact details"
+                className="divide-y border-t"
+            >
+                {Array.from(new Set(entries.map((entry) => entry.kind))).map(
+                    (kind) => {
+                        const channel = entries.filter(
+                            (entry) => entry.kind === kind,
+                        );
+                        const { Icon, label } = channel[0];
+
+                        return (
+                            <div key={kind} className="py-2 last:pb-0">
+                                <h3 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                                    <Icon
+                                        aria-hidden="true"
+                                        className={
+                                            kind === 'whatsapp'
+                                                ? 'size-3.5 text-emerald-600 dark:text-emerald-400'
+                                                : 'size-3.5'
+                                        }
+                                    />
+                                    {label}
+                                </h3>
+                                <div role="list" aria-label={label}>
+                                    {channel.map(renderEntry)}
+                                </div>
+                            </div>
+                        );
+                    },
+                )}
+            </div>
+        );
+    }
+
     return (
         <div
             role="list"
@@ -143,74 +260,7 @@ export default function ContactChannels({
                     : 'min-w-0 divide-y divide-border overflow-hidden rounded-lg border bg-card'
             }
         >
-            {entries.map((entry) => {
-                const Icon = entry.Icon;
-                return (
-                    <div
-                        role="listitem"
-                        key={`${entry.kind}-${entry.value}`}
-                        className={`flex min-w-0 items-center gap-2.5 ${compact ? 'py-2' : 'px-3 py-3'}`}
-                    >
-                        <div
-                            aria-hidden="true"
-                            className={`flex shrink-0 items-center justify-center rounded-md bg-muted/70 ${compact ? 'size-8' : 'size-9'}`}
-                        >
-                            <Icon
-                                className={`size-4 ${entry.kind === 'whatsapp' ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}
-                            />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                            <p className="text-xs text-muted-foreground">
-                                {entry.label}
-                            </p>
-                            <p className="text-sm font-medium break-all text-foreground tabular-nums">
-                                {entry.value}
-                            </p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1">
-                            {entry.href && (
-                                <Button
-                                    asChild
-                                    variant="outline"
-                                    size="sm"
-                                    className={
-                                        compact ? 'h-8 px-2' : 'h-9 px-3'
-                                    }
-                                >
-                                    <a
-                                        href={entry.href}
-                                        aria-label={`${entry.action} ${entry.value}`}
-                                        {...(entry.kind === 'whatsapp'
-                                            ? {
-                                                  target: '_blank',
-                                                  rel: 'noopener noreferrer',
-                                              }
-                                            : {})}
-                                    >
-                                        {entry.action}
-                                    </a>
-                                </Button>
-                            )}
-                            {!compact && (
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="size-9 shrink-0"
-                                    aria-label={`Copy ${entry.label.toLowerCase()} ${entry.value}`}
-                                    onClick={() => void copyValue(entry)}
-                                >
-                                    {copiedText === entry.value ? (
-                                        <Check className="size-4 text-emerald-600" />
-                                    ) : (
-                                        <Copy className="size-4" />
-                                    )}
-                                </Button>
-                            )}
-                        </div>
-                    </div>
-                );
-            })}
+            {entries.map(renderEntry)}
         </div>
     );
 }

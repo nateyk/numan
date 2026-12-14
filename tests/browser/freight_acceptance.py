@@ -52,14 +52,17 @@ def assert_public_brand(page):
     expect(brand.locator('svg.lucide-truck')).to_have_count(0)
 
 
-def assert_stacked_freight_facts(page):
-    """Cargo comes first and all short facts use compact, aligned rows."""
+def assert_freight_details_layout(page, *, side_by_side=False):
+    """The desktop panels align side by side and stack on narrow screens."""
     cargo = page.locator("#freight-cargo-heading").bounding_box()
     route = page.locator("#freight-route-heading").bounding_box()
     assert cargo and route
-    assert route["y"] >= cargo["y"] + cargo["height"], (
-        "Cargo & truck must precede Route & pickup at every viewport"
-    )
+    if side_by_side:
+        assert abs(route["y"] - cargo["y"]) <= 2
+        assert route["x"] >= cargo["x"] + cargo["width"]
+    else:
+        assert route["y"] >= cargo["y"] + cargo["height"]
+    expect(page.get_by_role("link", name="Back to Freight")).to_have_attribute("href", "/freight")
     for heading in ("freight-cargo-heading", "freight-route-heading"):
         facts = page.locator(
             f'section[aria-labelledby="{heading}"] dl > div'
@@ -305,10 +308,10 @@ def transporter_contact_privacy(browser, fixtures):
         sign_in(guest_page, fixtures["transporter_email"])
         guest_page.goto(f"{BASE_URL}/freight/{fixtures['contact_ulid']}")
         assert_public_brand(guest_page)
-        expect(guest_page.get_by_text("Consignor Poster")).to_be_visible()
+        expect(guest_page.get_by_role("heading", name="Consignor", exact=True)).to_be_visible()
         expect(guest_page.get_by_role("heading", name="Route & pickup")).to_be_visible()
         expect(guest_page.get_by_role("heading", name="Cargo & truck")).to_be_visible()
-        assert_stacked_freight_facts(guest_page)
+        assert_freight_details_layout(guest_page)
         expect(
             guest_page.get_by_text(re.compile(r"400(?:\.0+)? quintal"))
         ).to_have_count(1)
@@ -316,7 +319,8 @@ def transporter_contact_privacy(browser, fixtures):
         expect(guest_page.get_by_text("Warehouse loading entrance")).to_be_visible()
         expect(guest_page.get_by_text("Receiver gate")).to_be_visible()
 
-        map_button = guest_page.get_by_role("button", name="Show route map")
+        route_panel = guest_page.get_by_role("region", name="Route & pickup")
+        map_button = route_panel.get_by_role("button", name="Show route map")
         expect(map_button).to_be_visible()
         expect(guest_page.get_by_role("region", name="Expanded freight route map")).to_have_count(0)
         map_button.click()
@@ -353,7 +357,7 @@ def transporter_contact_privacy(browser, fixtures):
         page.screenshot(path=str(EVIDENCE / "mobile-transporter-discovery.png"), full_page=True)
 
         page.goto(f"{BASE_URL}/freight/{fixtures['contact_ulid']}")
-        expect(page.get_by_text("Consignor Poster")).to_be_visible()
+        expect(page.get_by_role("heading", name="Consignor", exact=True)).to_be_visible()
         assert fixtures["consignor_phone"] not in page.content()
         assert fixtures["consignor_secondary_phone"] not in page.content()
         assert fixtures["consignor_whatsapp"] not in page.content()
@@ -365,6 +369,9 @@ def transporter_contact_privacy(browser, fixtures):
         expect(dialog).to_contain_text("consignor")
         dialog.get_by_role("button", name="Reveal contact").click()
         expect(page.locator('a[href^="tel:"]').first).to_be_visible(timeout=20000)
+        expect(page.get_by_role("group", name="Shared contact details").get_by_role("heading")).to_have_text(
+            ["Phone", "WhatsApp", "Email"]
+        )
         assert fixtures["consignor_phone"] in page.content()
         expect(page.locator('a[href="tel:+251900111222"]')).to_have_count(1)
         expect(page.locator('a[href="tel:+251900222333"]')).to_have_count(1)
@@ -395,7 +402,7 @@ def transporter_contact_privacy(browser, fixtures):
         assert_compact_discovery_card(page, fixtures)
         page.screenshot(path=str(EVIDENCE / "desktop-transporter-discovery.png"), full_page=True)
         page.goto(f"{BASE_URL}/freight/{fixtures['contact_ulid']}")
-        assert_stacked_freight_facts(page)
+        assert_freight_details_layout(page, side_by_side=True)
         expect(page.locator('a[href="https://wa.me/251911777888"]')).to_be_visible()
         expect(page.locator('a[href="tel:+251900111222"]')).to_be_visible()
         assert page.evaluate(
