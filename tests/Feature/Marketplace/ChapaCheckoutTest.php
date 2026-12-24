@@ -45,7 +45,7 @@ it('creates a chapa transaction at the monthly price', function () {
 
     $tx = MarketplacePaymentTransaction::where('workspace_id', $workspace->id)->latest()->first();
     expect($tx->plan->slug)->toBe('standard');
-    expect((float) $tx->amount_etb)->toBe(449.0);
+    expect((float) $tx->amount_etb)->toBe(500.0);
     expect($tx->currency)->toBe('ETB');
     expect($tx->billing_interval)->toBe('monthly');
 });
@@ -59,7 +59,7 @@ it('creates a chapa transaction at the weekly price', function () {
     ])->assertSuccessful();
 
     $tx = MarketplacePaymentTransaction::where('workspace_id', $workspace->id)->latest()->first();
-    expect((float) $tx->amount_etb)->toBe(149.0);
+    expect((float) $tx->amount_etb)->toBe(150.0);
     expect($tx->billing_interval)->toBe('weekly');
 });
 
@@ -72,7 +72,7 @@ it('creates a chapa transaction at the yearly price', function () {
     ])->assertSuccessful();
 
     $tx = MarketplacePaymentTransaction::where('workspace_id', $workspace->id)->latest()->first();
-    expect((float) $tx->amount_etb)->toBe(3999.0);
+    expect((float) $tx->amount_etb)->toBe(5000.0);
     expect($tx->billing_interval)->toBe('yearly');
 });
 

@@ -83,9 +83,9 @@ it('the amount does not appear in plaintext', function () {
 
     $token = $service->issue(tokenTerms('yearly'), 1, 1);
 
-    // 3999 must not be readable in the blob, or the token is obfuscation not
+    // 5000 must not be readable in the blob, or the token is obfuscation not
     // protection.
-    expect($token)->not->toContain('3999');
+    expect($token)->not->toContain('5000');
 });
 
 it('refuses a tampered token', function () {

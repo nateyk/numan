@@ -171,9 +171,9 @@ return [
             'name' => 'Standard',
             'slug' => 'standard',
             'description' => 'Full access — unlimited posts and contact reveals',
-            'price_weekly_etb' => 149,
-            'price_monthly_etb' => 449,
-            'price_yearly_etb' => 3999,
+            'price_weekly_etb' => 150,
+            'price_monthly_etb' => 500,
+            'price_yearly_etb' => 5000,
             'popular' => true,
             'sort_order' => 1,
             'limits' => [

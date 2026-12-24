@@ -13,9 +13,9 @@ it('seeds the standard plan at the target prices', function () {
     $plan = MarketplacePlan::where('slug', 'standard')->first();
 
     expect($plan)->not->toBeNull();
-    expect((float) $plan->price_weekly_etb)->toBe(149.0);
-    expect((float) $plan->price_monthly_etb)->toBe(449.0);
-    expect((float) $plan->price_yearly_etb)->toBe(3999.0);
+    expect((float) $plan->price_weekly_etb)->toBe(150.0);
+    expect((float) $plan->price_monthly_etb)->toBe(500.0);
+    expect((float) $plan->price_yearly_etb)->toBe(5000.0);
     expect($plan->is_active)->toBeTrue();
 });
 
@@ -116,3 +116,53 @@ it('archives the retired plans through the migration, not the seeder', function 
 
     expect(MarketplacePlan::whereIn('slug', $slugs)->count())->toBe(4);
 });
+
+it('updates the old standard defaults on an existing installation and can roll back', function () {
+    $this->seed(MarketplacePlanSeeder::class);
+
+    $plan = MarketplacePlan::where('slug', 'standard')->firstOrFail();
+    $plan->update([
+        'price_weekly_etb' => 149,
+        'price_monthly_etb' => 449,
+        'price_yearly_etb' => 3999,
+    ]);
+
+    $migration = require database_path('migrations/2026_12_24_110000_update_standard_marketplace_plan_default_prices.php');
+    $migration->up();
+    $migration->up();
+
+    $plan->refresh();
+    expect((float) $plan->price_weekly_etb)->toBe(150.0)
+        ->and((float) $plan->price_monthly_etb)->toBe(500.0)
+        ->and((float) $plan->price_yearly_etb)->toBe(5000.0);
+
+    $migration->down();
+
+    $plan->refresh();
+    expect((float) $plan->price_weekly_etb)->toBe(149.0)
+        ->and((float) $plan->price_monthly_etb)->toBe(449.0)
+        ->and((float) $plan->price_yearly_etb)->toBe(3999.0);
+});
+
+it('preserves customized or archived standard pricing', function (array $overrides) {
+    $this->seed(MarketplacePlanSeeder::class);
+
+    $plan = MarketplacePlan::where('slug', 'standard')->firstOrFail();
+    $plan->update(array_replace([
+        'price_weekly_etb' => 149,
+        'price_monthly_etb' => 449,
+        'price_yearly_etb' => 3999,
+    ], $overrides));
+
+    $before = $plan->fresh()->only(['price_weekly_etb', 'price_monthly_etb', 'price_yearly_etb', 'is_active']);
+
+    $migration = require database_path('migrations/2026_12_24_110000_update_standard_marketplace_plan_default_prices.php');
+    $migration->up();
+
+    expect($plan->fresh()->only(array_keys($before)))->toBe($before);
+})->with([
+    'custom weekly price' => [['price_weekly_etb' => 200]],
+    'custom monthly price' => [['price_monthly_etb' => 750]],
+    'custom yearly price' => [['price_yearly_etb' => 6000]],
+    'archived plan' => [['is_active' => false]],
+]);

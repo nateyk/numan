@@ -108,7 +108,7 @@ it('the instructions page shows the amount and the NF code', function () {
 
     $response->assertOk()->assertInertia(fn ($page) => $page
         ->component('marketplace/manual-pay')
-        ->where('amountEtb', '3999.00')
+        ->where('amountEtb', '5000.00')
         ->where('billingInterval', 'yearly')
         ->where('txRef', fn (string $ref) => str_starts_with($ref, 'NF-'))
         ->where('methods.telebirr.fields.manual_payment_telebirr_number', '1000234567894')
