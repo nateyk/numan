@@ -19,7 +19,7 @@ jobs:
       - name: Resolve vulnerable dependencies
         run: >-
           composer update
-          guzzlehttp/guzzle league/commonmark mtdowling/jmespath phpseclib/phpseclib
+          guzzlehttp/guzzle league/commonmark mtdowling/jmespath.php phpseclib/phpseclib
           spomky-labs/pki-framework symfony/error-handler symfony/http-foundation
           symfony/http-kernel symfony/mailer symfony/mime symfony/psr-http-message-bridge
           symfony/routing symfony/serializer
