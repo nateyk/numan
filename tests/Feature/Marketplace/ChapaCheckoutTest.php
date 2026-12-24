@@ -21,9 +21,13 @@ beforeEach(function () {
             'status' => 'success',
             'data' => ['checkout_url' => 'https://checkout.chapa.co/test_123'],
         ], 200),
-        'api.chapa.co/v1/transaction/verify/*' => Http::response([
+        'api.chapa.co/v1/transaction/verify/webhook_test_123' => Http::response([
             'status' => 'success',
             'data' => ['status' => 'success', 'currency' => 'ETB', 'amount' => 449, 'reference' => 'chapa_ref_123'],
+        ], 200),
+        'api.chapa.co/v1/transaction/verify/*' => Http::response([
+            'status' => 'success',
+            'data' => ['status' => 'success', 'currency' => 'ETB', 'amount' => 500, 'reference' => 'chapa_ref_123'],
         ], 200),
     ]);
 });

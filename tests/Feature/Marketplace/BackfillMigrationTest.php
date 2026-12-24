@@ -113,7 +113,7 @@ it('falls back to matching amount_etb when tx_ref cannot be parsed', function ()
         'plan_id' => $plan->id,
         'user_id' => $user->id,
         'tx_ref' => 'legacy_opaque_reference_123',
-        'amount_etb' => 3999, // matches Pro yearly
+        'amount_etb' => 3999, // historical Standard yearly price
         'currency' => 'ETB',
         'status' => 'verified',
         'mode' => 'test',
@@ -231,4 +231,29 @@ it('does not overwrite an interval that was already set', function () {
 
     expect(DB::table('marketplace_payment_transactions')->where('id', $txId)->value('billing_interval'))
         ->toBe('yearly');
+});
+
+it('recognizes both historical and current Standard default prices', function () {
+    $plan = MarketplacePlan::where('slug', 'standard')->firstOrFail();
+
+    foreach (['weekly' => [149, 150], 'monthly' => [449, 500], 'yearly' => [3999, 5000]] as $interval => $amounts) {
+        foreach ($amounts as $amount) {
+            expect($this->backfill->matchIntervalByAmount($amount, $plan->id))->toBe($interval);
+        }
+    }
+
+    expect($this->backfill->parseIntervalFromTxRef('NF-standard-yearly_abc'))->toBe('yearly')
+        ->and($this->backfill->parseIntervalFromTxRef('NF-monthly_abc'))->toBe('monthly');
+});
+
+it('preserves custom amount mappings and declines ambiguous amounts', function () {
+    $plan = MarketplacePlan::where('slug', 'standard')->firstOrFail();
+    $plan->update(['price_weekly_etb' => 449, 'price_monthly_etb' => 800]);
+
+    expect($this->backfill->matchIntervalByAmount(449, $plan->id))->toBe('weekly')
+        ->and($this->backfill->matchIntervalByAmount(149, $plan->id))->toBeNull();
+
+    $plan->update(['price_monthly_etb' => 449]);
+
+    expect($this->backfill->matchIntervalByAmount(449, $plan->id))->toBeNull();
 });

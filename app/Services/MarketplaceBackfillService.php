@@ -179,7 +179,7 @@ class MarketplaceBackfillService
     }
 
     /**
-     * CheckoutController builds tx_ref as "NF-{slug}-{interval}_{uniqid}".
+     * Support current references and legacy references without a plan slug.
      */
     public function parseIntervalFromTxRef(?string $txRef): ?string
     {
@@ -187,7 +187,7 @@ class MarketplaceBackfillService
             return null;
         }
 
-        if (preg_match('/^NF-[a-z0-9-]*-(weekly|monthly|yearly)_/', $txRef, $matches) === 1) {
+        if (preg_match('/^NF-(?:[a-z0-9-]+-)?(weekly|monthly|yearly)_/', $txRef, $matches) === 1) {
             return $matches[1];
         }
 
@@ -216,12 +216,15 @@ class MarketplaceBackfillService
             'yearly' => (float) $plan->price_yearly_etb,
         ];
 
-        foreach ($candidates as $interval => $price) {
-            if ($price > 0 && round($price, 2) === $amount) {
-                return $interval;
-            }
+        $matches = array_keys(array_filter($candidates, fn (float $price): bool => $price > 0 && round($price, 2) === $amount));
+
+        // Only recognize historical Standard defaults for the repriced default
+        // plan. Custom plans retain their own amount mapping.
+        if ($plan->slug === 'standard' && $candidates === ['weekly' => 150.0, 'monthly' => 500.0, 'yearly' => 5000.0]) {
+            $historicalPrices = ['weekly' => 149.0, 'monthly' => 449.0, 'yearly' => 3999.0];
+            $matches = array_unique([...$matches, ...array_keys(array_filter($historicalPrices, fn (float $price): bool => $price === $amount))]);
         }
 
-        return null;
+        return count($matches) === 1 ? array_values($matches)[0] : null;
     }
 }
