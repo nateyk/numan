@@ -39,18 +39,18 @@ it('allows access if password_updated_at is null but created_at is recent', func
         ->assertSee('dashboard content');
 });
 
-it('redirects to profile settings if password is expired', function () {
+it('redirects to authentication settings if password is expired', function () {
     $user = User::factory()->create([
         'password_updated_at' => now()->subDays(91),
     ]);
 
     $this->actingAs($user)
         ->get('/dashboard-test')
-        ->assertRedirect(route('profile.edit'))
+        ->assertRedirect(route('security.authentication'))
         ->assertSessionHas('error', 'Your password has expired. Please update it immediately.');
 });
 
-it('redirects to profile settings if password_updated_at is null and created_at is expired', function () {
+it('redirects to authentication settings if password_updated_at is null and created_at is expired', function () {
     $user = User::factory()->create([
         'password_updated_at' => null,
         'created_at' => now()->subDays(91),
@@ -58,7 +58,7 @@ it('redirects to profile settings if password_updated_at is null and created_at 
 
     $this->actingAs($user)
         ->get('/dashboard-test')
-        ->assertRedirect(route('profile.edit'))
+        ->assertRedirect(route('security.authentication'))
         ->assertSessionHas('error', 'Your password has expired. Please update it immediately.');
 });
 
