@@ -236,7 +236,7 @@ it('does not overwrite an interval that was already set', function () {
 it('recognizes both historical and current Standard default prices', function () {
     $plan = MarketplacePlan::where('slug', 'standard')->firstOrFail();
 
-    foreach (['weekly' => [149, 150], 'monthly' => [449, 500], 'yearly' => [3999, 5000]] as $interval => $amounts) {
+    foreach (['weekly' => [149, 100], 'monthly' => [449, 500], 'yearly' => [3999, 5000]] as $interval => $amounts) {
         foreach ($amounts as $amount) {
             expect($this->backfill->matchIntervalByAmount($amount, $plan->id))->toBe($interval);
         }

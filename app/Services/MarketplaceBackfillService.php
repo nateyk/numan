@@ -220,7 +220,7 @@ class MarketplaceBackfillService
 
         // Only recognize historical Standard defaults for the repriced default
         // plan. Custom plans retain their own amount mapping.
-        if ($plan->slug === 'standard' && $candidates === ['weekly' => 150.0, 'monthly' => 500.0, 'yearly' => 5000.0]) {
+        if ($plan->slug === 'standard' && $candidates === ['weekly' => 100.0, 'monthly' => 500.0, 'yearly' => 5000.0]) {
             $historicalPrices = ['weekly' => 149.0, 'monthly' => 449.0, 'yearly' => 3999.0];
             $matches = array_unique([...$matches, ...array_keys(array_filter($historicalPrices, fn (float $price): bool => $price === $amount))]);
         }

@@ -13,7 +13,7 @@ it('seeds the standard plan at the target prices', function () {
     $plan = MarketplacePlan::where('slug', 'standard')->first();
 
     expect($plan)->not->toBeNull();
-    expect((float) $plan->price_weekly_etb)->toBe(150.0);
+    expect((float) $plan->price_weekly_etb)->toBe(100.0);
     expect((float) $plan->price_monthly_etb)->toBe(500.0);
     expect((float) $plan->price_yearly_etb)->toBe(5000.0);
     expect($plan->is_active)->toBeTrue();
@@ -132,7 +132,7 @@ it('updates the old standard defaults on an existing installation and can roll b
     $migration->up();
 
     $plan->refresh();
-    expect((float) $plan->price_weekly_etb)->toBe(150.0)
+    expect((float) $plan->price_weekly_etb)->toBe(100.0)
         ->and((float) $plan->price_monthly_etb)->toBe(500.0)
         ->and((float) $plan->price_yearly_etb)->toBe(5000.0);
 

@@ -63,7 +63,7 @@ it('creates a chapa transaction at the weekly price', function () {
     ])->assertSuccessful();
 
     $tx = MarketplacePaymentTransaction::where('workspace_id', $workspace->id)->latest()->first();
-    expect((float) $tx->amount_etb)->toBe(150.0);
+    expect((float) $tx->amount_etb)->toBe(100.0);
     expect($tx->billing_interval)->toBe('weekly');
 });
 

@@ -31,7 +31,7 @@ it('installs the standard plan', function () {
     $plan = MarketplacePlan::where('slug', 'standard')->firstOrFail();
 
     expect($plan->is_active)->toBeTrue()
-        ->and((float) $plan->price_weekly_etb)->toBe(150.0)
+        ->and((float) $plan->price_weekly_etb)->toBe(100.0)
         ->and((float) $plan->price_monthly_etb)->toBe(500.0)
         ->and((float) $plan->price_yearly_etb)->toBe(5000.0);
 });
@@ -51,7 +51,7 @@ it('gives the plans page something to render', function () {
             // marketplacePlans, not plans: 'plans' is the Stripe array and is
             // legitimately empty.
             ->where('marketplacePlans', fn ($plans): bool => count($plans) >= 1)
-            ->where('marketplacePlans.0.price.weekly', fn ($price): bool => (float) $price === 150.0)
+            ->where('marketplacePlans.0.price.weekly', fn ($price): bool => (float) $price === 100.0)
             ->where('marketplacePlans.0.price.monthly', fn ($price): bool => (float) $price === 500.0)
             ->where('marketplacePlans.0.price.yearly', fn ($price): bool => (float) $price === 5000.0)
         );
