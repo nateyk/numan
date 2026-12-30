@@ -125,6 +125,20 @@ it('allows an expired user to reach the security authentication page', function 
         ->assertOk();
 });
 
+it('allows expired users to load the authentication summary endpoints', function () {
+    $user = User::factory()->create([
+        'password_updated_at' => now()->subDays(91),
+    ]);
+
+    $this->actingAs($user)
+        ->getJson(route('security-summary.index'))
+        ->assertOk();
+
+    $this->actingAs($user)
+        ->getJson(route('session-summary.index'))
+        ->assertOk();
+});
+
 it('allows an expired user to submit the user-password.update endpoint', function () {
     $user = User::factory()->create([
         'password_updated_at' => now()->subDays(91),

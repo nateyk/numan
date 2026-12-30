@@ -36,7 +36,16 @@ class EnsurePasswordNotExpired
         if ($lastUpdated && $lastUpdated->diffInDays(now()) > $expiryDays) {
             // Allow the password reset/confirm routes, the redirect destination itself, and the
             // routes needed to actually change the password, to avoid a redirect loop.
-            if ($request->routeIs('password.*', 'profile.edit', 'profile.update', 'user-password.update', 'security.authentication', 'logout')) {
+            if ($request->routeIs(
+                'password.*',
+                'profile.edit',
+                'profile.update',
+                'user-password.update',
+                'security.authentication',
+                'security-summary.index',
+                'session-summary.index',
+                'logout'
+            )) {
                 return $next($request);
             }
 
