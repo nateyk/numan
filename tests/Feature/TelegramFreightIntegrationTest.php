@@ -63,6 +63,26 @@ it('links an authenticated user only after a secret-verified private start messa
     Notification::assertSentOnDemand(TelegramBotReply::class);
 });
 
+it('enables urgent admin alerts by default for the configured superadmin username', function () {
+    config()->set('services.telegram.default_admin_username', 'Eliasnuman');
+
+    $admin = User::factory()->create(['is_superadmin' => true]);
+    $url = $this->actingAs($admin)->get('/settings/telegram/connect')->headers->get('Location');
+    parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+    $this->withHeader('X-Telegram-Bot-Api-Secret-Token', 'integration-test-secret')
+        ->postJson('/api/telegram/webhook', [
+            'message' => [
+                'chat' => ['id' => 456789, 'type' => 'private'],
+                'from' => ['id' => 456789, 'username' => 'Eliasnuman'],
+                'text' => '/start '.$query['start'],
+            ],
+        ])->assertNoContent();
+
+    expect($admin->fresh()->telegramAccount?->admin_alerts_mode)->toBe('urgent')
+        ->and($admin->fresh()->telegramAccount?->admin_alerts_nonce)->not->toBeNull();
+});
+
 it('refuses group chats and prevents a link from being used twice', function () {
     $user = User::factory()->create();
 

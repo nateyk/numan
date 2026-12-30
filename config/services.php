@@ -35,6 +35,7 @@ return [
         'bot_username' => env('TELEGRAM_BOT_USERNAME'),
         'channel_chat_id' => env('TELEGRAM_CHANNEL_CHAT_ID'),
         'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET'),
+        'default_admin_username' => env('TELEGRAM_DEFAULT_ADMIN_USERNAME'),
     ],
 
     'slack' => [

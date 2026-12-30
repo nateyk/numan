@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Throwable;
 
 class TelegramWebhookController extends Controller
@@ -69,10 +70,22 @@ class TelegramWebhookController extends Controller
             ? $username
             : null;
 
-        TelegramAccount::query()->updateOrCreate(
+        $account = TelegramAccount::query()->updateOrCreate(
             ['user_id' => $userId],
             ['chat_id' => $chatId, 'telegram_username' => $username]
         );
+
+        $defaultAdminUsername = ltrim((string) config('services.telegram.default_admin_username'), '@');
+
+        if ($username !== null
+            && $defaultAdminUsername !== ''
+            && strcasecmp($username, $defaultAdminUsername) === 0
+            && User::query()->whereKey($userId)->where('is_superadmin', true)->exists()) {
+            $account->forceFill([
+                'admin_alerts_mode' => 'urgent',
+                'admin_alerts_nonce' => Str::random(48),
+            ])->save();
+        }
 
         $this->reply($chatId, 'Connected! Return to your Numan Freight notification settings. Administrators can enable private admin alerts from System Alerts. Send /stop to disconnect.');
 
