@@ -220,16 +220,16 @@ it('quotes the price as it is now, not what the last holder paid', function () {
     $message = (new MarketplacePlanReminder($subscription, 'renewal_1d'))
         ->toArray($subscription->workspace->owner)['message'];
 
-    expect($message)->toContain('449');
+    expect($message)->toContain('500');
 
     // The price is read at send time. Quoting what the last holder paid would be
     // actively wrong if it has changed since they renewed.
-    $subscription->plan->update(['price_monthly_etb' => 500]);
+    $subscription->plan->update(['price_monthly_etb' => 600]);
 
     $updated = (new MarketplacePlanReminder($subscription->fresh(['plan', 'workspace.owner']), 'renewal_1d'))
         ->toArray($subscription->workspace->owner);
 
-    expect($updated['message'])->toContain('500');
+    expect($updated['message'])->toContain('600');
 });
 
 it('links to the plans page', function () {
